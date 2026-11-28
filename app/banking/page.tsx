@@ -98,6 +98,9 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-primary">Banks &amp; Cash</h1>
         <div className="flex items-center gap-4 text-sm">
+          <Link href={`/banking/reconcile?account=${active.key}`} className="rounded-md bg-primary px-3 py-1.5 font-semibold text-white hover:bg-primary-dark">
+            Upload bank statement
+          </Link>
           <a href={`/banking/export?account=${active.key}${showAll ? "" : `&year=${year}`}`} className="text-primary hover:underline">
             Export statement (CSV)
           </a>
