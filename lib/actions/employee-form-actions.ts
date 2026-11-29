@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createEmployee, updateEmployee, deleteEmployee, type EmployeeInput } from "@/lib/actions/employee-actions";
+import { createEmployee, updateEmployee, deleteEmployee, setEmployeeActive, type EmployeeInput } from "@/lib/actions/employee-actions";
 
 function str(fd: FormData, name: string): string | null {
   const v = String(fd.get(name) || "").trim();
@@ -55,4 +55,8 @@ export async function updateEmployeeFormAction(id: number, _prev: { error?: stri
 
 export async function deleteEmployeeAction(id: number) {
   await deleteEmployee(id);
+}
+
+export async function setEmployeeActiveAction(id: number, active: boolean) {
+  await setEmployeeActive(id, active);
 }

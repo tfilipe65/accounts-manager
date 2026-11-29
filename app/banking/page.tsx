@@ -74,6 +74,9 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
   const formDate = Number(today.slice(0, 4)) === year ? today : `${year}-12-31`;
   const counters = allAccountOptions.filter((a) => a.normal_balance === "credit");
   const capitalNo = await accountNoByRole("share_capital");
+  // where a payment of IVA goes: the account chosen in Settings, else the settlement account
+  const vatPaySetting = await queryOne<{ n: number | null }>("SELECT account_no_vat_paid_received AS n FROM app_settings WHERE id = 1");
+  const payVatAccount = vatPaySetting?.n ?? (await accountNoByRole("vat_settlement"));
   const defaultCounter = counters.find((a) => a.account_no === capitalNo)?.account_no ?? null;
 
   // What the split window needs: the accounts its one-click starting points use, and the VAT rates.
@@ -98,9 +101,6 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-primary">Banks &amp; Cash</h1>
         <div className="flex items-center gap-4 text-sm">
-          <Link href={`/banking/reconcile?account=${active.key}`} className="rounded-md bg-primary px-3 py-1.5 font-semibold text-white hover:bg-primary-dark">
-            Upload bank statement
-          </Link>
           <a href={`/banking/export?account=${active.key}${showAll ? "" : `&year=${year}`}`} className="text-primary hover:underline">
             Export statement (CSV)
           </a>
@@ -144,6 +144,7 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
 
       <ReconcilePanel
         bankAccountId={active.id}
+        bankKey={active.key}
         bookBalance={reconciliation.bookBalance}
         reconciledBalance={reconciliation.reconciledBalance}
         unreconciledCount={reconciliation.unreconciledCount}
@@ -158,6 +159,7 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
         employees={employees}
         closedThroughYear={closedThroughYear}
         split={splitProps}
+        payVatAccount={payVatAccount}
       />
 
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">

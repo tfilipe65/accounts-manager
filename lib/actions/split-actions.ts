@@ -50,6 +50,7 @@ function validate(input: SplitInput): string | null {
   for (const [i, l] of input.lines.entries()) {
     const n = i + 1;
     if (!Number.isFinite(l.amount) || Math.abs(l.amount) < 0.005) return `Part ${n}: enter an amount.`;
+    if (l.kind === "none") return `Part ${n}: choose an account or an invoice. An entry linked to nothing moves the bank balance but has no other side, so the books go out of balance.`;
     if (l.kind === "account" && !l.account_no) return `Part ${n}: choose an account.`;
     if (l.kind === "sales" && !l.sales_invoice_id) return `Part ${n}: choose the sales invoice.`;
     if (l.kind === "purchase" && !l.purchase_invoice_id) return `Part ${n}: choose the purchase invoice.`;

@@ -45,6 +45,7 @@ export async function createBankTransactionFormAction(
   const input = toInput(fd);
   const error = validate(input);
   if (error) return { error };
+  if (input.link_type === "none") return { error: "Choose an account or an invoice. An entry linked to nothing moves the bank balance but has no other side, so the books go out of balance." };
   try {
     await createBankTransaction(input);
   } catch (e) {

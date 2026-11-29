@@ -29,6 +29,7 @@ export default function BankingEntryForm({
   closedThroughYear,
   split,
   initialSplit,
+  payVatAccount = null,
 }: {
   bankAccountId: number;
   /** Where to go after saving an edited split. */
@@ -45,6 +46,8 @@ export default function BankingEntryForm({
   split?: { vatRates: number[]; presets: Presets };
   /** An existing split being edited: the form opens already split, filled in. */
   initialSplit?: { splitId: string; input: SplitInput };
+  /** The account that tax payments go to ("IVA paid / received"), for the quick Pay IVA button. */
+  payVatAccount?: number | null;
 }) {
   const tx = useTx();
   const router = useRouter();
@@ -73,6 +76,8 @@ export default function BankingEntryForm({
   const [splitError, setSplitError] = useState<string | null>(null);
   const [splitBusy, setSplitBusy] = useState(false);
 
+  const [accountNo, setAccountNo] = useState<number | "">(initial?.account_no ?? "");
+  const autoDescription = useRef(""); // the wording Pay IVA filled in, so a changed date can update it
   const [description, setDescription] = useState(start?.description ?? initial?.description ?? "");
   const [inAmt, setInAmt] = useState(start ? (start.direction === "in" ? String(start.total) : "") : initial?.in_amount ? String(initial.in_amount) : "");
   const [outAmt, setOutAmt] = useState(start ? (start.direction === "out" ? String(start.total) : "") : initial?.out_amount ? String(initial.out_amount) : "");
@@ -89,6 +94,8 @@ export default function BankingEntryForm({
   const resetAll = () => {
     formRef.current?.reset();
     setLinkType("account");
+    setAccountNo("");
+    autoDescription.current = "";
     setDescription("");
     setInAmt("");
     setOutAmt("");
@@ -102,6 +109,32 @@ export default function BankingEntryForm({
     // initial values to keep showing, and its action redirects away anyway.
     if (state?.success && !initial) resetAll();
   }, [state, initial]);
+
+  // The description is in Portuguese whatever the screen language: it is what the bank statement and the accountant see.
+  // IVA is always paid in one month for the month before, so the month named is the one before the entry's date.
+  const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  const payText = (iso: string) => {
+    const m = /^(\d{4})-(\d{2})/.exec(iso);
+    return m ? `Pagamento de IVA de ${MONTHS[(Number(m[2]) + 10) % 12]}` : "Pagamento de IVA do mês anterior";
+  };
+  const dateField = () => formRef.current?.elements.namedItem("payment_date") as HTMLInputElement | null;
+
+  /** One click: money out to the IVA account, described with the month of the entry's date (today's when there is none). */
+  const payVat = () => {
+    const field = dateField();
+    if (field && !field.value) {
+      const d = new Date();
+      field.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    const text = payText(field?.value ?? "");
+    autoDescription.current = text;
+    setSplitMode(false);
+    setLinkType("account");
+    setAccountNo(payVatAccount ?? "");
+    setDescription(text);
+    setInAmt("");
+    setTimeout(() => (formRef.current?.elements.namedItem("out_amount") as HTMLInputElement | null)?.focus(), 0);
+  };
 
   const loadPreset = (kind: "loan" | "state") => {
     if (!split) return;
@@ -172,7 +205,21 @@ export default function BankingEntryForm({
         }`}
       >
         <Field label="Date">
-          <input type="date" name="payment_date" defaultValue={initial?.payment_date ?? start?.payment_date} required className="input" />
+          <input
+            type="date"
+            name="payment_date"
+            defaultValue={initial?.payment_date ?? start?.payment_date}
+            onChange={(e) => {
+              // a description that Pay IVA wrote follows the date; one the person changed is left alone
+              if (autoDescription.current && description === autoDescription.current) {
+                const text = payText(e.target.value);
+                autoDescription.current = text;
+                setDescription(text);
+              }
+            }}
+            required
+            className="input"
+          />
         </Field>
         <Field label="Description">
           <input name="description" value={description} onChange={(e) => setDescription(e.target.value)} className="input" />
@@ -203,7 +250,8 @@ export default function BankingEntryForm({
                 ["account", "An account (bank fee, wages, ...)"],
                 ["sales", "A sales invoice payment"],
                 ["purchase", "A purchase invoice payment"],
-                ["none", "Nothing"],
+                // only an old entry that was saved with no link keeps this choice, so it can still be opened and fixed
+                ...(initial?.link_type === "none" ? [["none", "Nothing (old entry: choose an account or an invoice)"]] : []),
               ] as [LinkType, string][]
             ).map(([value, label]) => (
               <label key={value} className="flex items-center gap-1.5">
@@ -215,10 +263,10 @@ export default function BankingEntryForm({
 
           {linkType === "account" && (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[22rem_18rem]">
-              <AccountSelect accounts={accounts} name="account_no" defaultValue={initial?.account_no ?? ""} required placeholder="Type to find an account" />
+              <AccountSelect accounts={accounts} name="account_no" value={accountNo} onChange={setAccountNo} required placeholder="Type to find an account" />
               {employees.length > 0 && (
                 <select name="employee_id" className="input" defaultValue={initial?.employee_id ?? ""}>
-                  <option value="">No employee (not a payment to staff)</option>
+                  <option value="">Pay employees</option>
                   {employees.map((e) => (
                     <option key={e.id} value={e.id}>
                       {e.name}
@@ -294,6 +342,16 @@ export default function BankingEntryForm({
         >
           {busy ? "Saving…" : splitMode && !initialSplit ? "Add split entry" : submitLabel}
         </button>
+        {payVatAccount != null && !initial && !initialSplit && (
+          <button
+            type="button"
+            onClick={payVat}
+            title={tx("Fills in the IVA account and a description with the month of the date: then type the amount")}
+            className="whitespace-nowrap rounded-md border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-background"
+          >
+            {tx("Pay IVA")}
+          </button>
+        )}
         {split && !initialSplit && (
           <>
             <span className="text-sm text-neutral-400">or</span>

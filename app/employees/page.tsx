@@ -1,14 +1,19 @@
 import Link from "next/link";
 import { listEmployees } from "@/lib/actions/employee-actions";
-import { deleteEmployeeAction } from "@/lib/actions/employee-form-actions";
+import { deleteEmployeeAction, setEmployeeActiveAction } from "@/lib/actions/employee-form-actions";
 import { getEffectiveReportingYear } from "@/lib/reporting-year";
 import { formatDate, formatMoney as fmt } from "@/lib/formatters";
 
-export default async function EmployeesPage() {
+export default async function EmployeesPage({ searchParams }: { searchParams: Promise<{ inactive?: string }> }) {
+  const { inactive } = await searchParams;
+  const showInactive = inactive === "1";
   const year = await getEffectiveReportingYear();
-  const employees = await listEmployees(year);
+  const everyone = await listEmployees(year);
+  // Employees who have left are kept (what they were paid stays in the books) but are off the list unless asked for.
+  const employees = showInactive ? everyone : everyone.filter((e) => e.status === "Active");
+  const inactiveCount = everyone.filter((e) => e.status === "Inactive").length;
   const paidYear = employees.reduce((s, e) => s + e.paid_year, 0);
-  const active = employees.filter((e) => e.status === "Active").length;
+  const active = everyone.filter((e) => e.status === "Active").length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -18,6 +23,11 @@ export default async function EmployeesPage() {
           <span className="text-sm text-neutral-600">
             {active} active &middot; paid in {year}: <span className="font-semibold">{fmt(paidYear)}</span>
           </span>
+          {inactiveCount > 0 && (
+            <Link href={showInactive ? "/employees" : "/employees?inactive=1"} className="text-sm text-primary hover:underline">
+              {showInactive ? "Hide inactive" : `Show inactive (${inactiveCount})`}
+            </Link>
+          )}
           <Link href="/employees/new" className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark">
             + New employee
           </Link>
@@ -54,6 +64,15 @@ export default async function EmployeesPage() {
                 <td className="px-4 py-2 text-right">{fmt(e.paid_total)}</td>
                 <td className="px-4 py-2 text-right">
                   <div className="flex items-center justify-end gap-3">
+                    <form action={setEmployeeActiveAction.bind(null, e.id, e.status !== "Active")}>
+                      <button
+                        type="submit"
+                        className="whitespace-nowrap rounded border border-line px-2 py-0.5 text-xs text-neutral-700 hover:bg-background"
+                        title={e.status === "Active" ? "They have left: remove them from the list. What they were paid stays in the books." : "Bring them back to the list"}
+                      >
+                        {e.status === "Active" ? "Make inactive" : "Make active"}
+                      </button>
+                    </form>
                     <Link href={`/employees/${e.id}`} className="text-xs text-primary hover:underline">
                       Edit
                     </Link>

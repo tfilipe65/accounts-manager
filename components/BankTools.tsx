@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { transferFormAction, reconcileThroughFormAction } from "@/lib/actions/banking-form-actions";
 import { setBankTransactionReconciled } from "@/lib/actions/banking-actions";
@@ -126,12 +127,15 @@ export function ReconcileToggle({ id, checked }: { id: number; checked: boolean 
 /** Reconciliation helper: tick everything up to a statement date, and show what is still unmatched. */
 export function ReconcilePanel({
   bankAccountId,
+  bankKey,
   bookBalance,
   reconciledBalance,
   unreconciledCount,
   defaultDate,
 }: {
   bankAccountId: number;
+  /** For the link to the statement upload. */
+  bankKey: string;
   bookBalance: number;
   reconciledBalance: number;
   unreconciledCount: number;
@@ -174,11 +178,17 @@ export function ReconcilePanel({
           <button type="submit" disabled={pending} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-60">
             Tick them
           </button>
+          <Link
+            href={`/banking/reconcile?account=${bankKey}`}
+            className="ml-auto rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark"
+          >
+            Upload bank statement
+          </Link>
           {state?.error && <span className="text-sm text-red-700">{state.error}</span>}
           {state?.success && <span className="text-sm text-green-700">{state.count} {state.count === 1 ? "line" : "lines"} ticked.</span>}
         </form>
         <p className="text-xs text-neutral-500">
-          Tick the lines that appear on your statement, then type the statement&apos;s closing balance. When the difference is zero, the account agrees with the bank.
+          Tick the lines that appear on your statement, then type the statement&apos;s closing balance. When the difference is zero, the account agrees with the bank. Or upload the bank&apos;s statement file and let the App match the lines for you.
         </p>
       </div>
     </details>

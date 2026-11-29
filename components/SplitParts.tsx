@@ -122,7 +122,7 @@ export default function SplitParts({
                     <option value="account">An account</option>
                     <option value="sales">Sales invoice paid</option>
                     <option value="purchase">Purchase invoice paid</option>
-                    <option value="none">N/A (not linked)</option>
+                    {r.kind === "none" && <option value="none">Not linked (choose another)</option>}
                   </select>
                 </td>
                 <td className="px-2 py-2">
@@ -131,7 +131,7 @@ export default function SplitParts({
                       <AccountSelect accounts={accounts} value={r.account_no} onChange={(n) => update(r.key, { account_no: n === "" ? "" : String(n) })} />
                       {employees.length > 0 && (
                         <select value={r.employee_id} onChange={(e) => update(r.key, { employee_id: e.target.value })} className="input text-xs">
-                          <option value="">No employee</option>
+                          <option value="">Pay employees</option>
                           {employees.map((e) => (
                             <option key={e.id} value={e.id}>
                               {e.name}
@@ -141,7 +141,7 @@ export default function SplitParts({
                       )}
                     </div>
                   )}
-                  {r.kind === "none" && <span className="block py-2 text-xs text-neutral-500">Not linked to an account or an invoice: it only moves the bank balance.</span>}
+                  {r.kind === "none" && <span className="block py-2 text-xs text-red-700">Choose an account or an invoice: a part linked to nothing leaves the books out of balance.</span>}
                   {r.kind === "sales" && (
                     <select value={r.sales_invoice_id} onChange={(e) => update(r.key, { sales_invoice_id: e.target.value })} className="input">
                       <option value="">Select sales invoice</option>

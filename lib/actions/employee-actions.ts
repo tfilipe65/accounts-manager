@@ -175,3 +175,14 @@ export async function deleteEmployee(id: number): Promise<void> {
   }
   revalidatePath("/employees");
 }
+
+/**
+ * An employee who leaves is made Inactive: they drop off the list and out of the choices for payments, but what they
+ * were paid stays in the books. Their leaving date is set to today when it was empty; making them Active again clears it.
+ */
+export async function setEmployeeActive(id: number, active: boolean): Promise<void> {
+  await requireSession();
+  if (active) await query("UPDATE employees SET status = 'Active', end_date = NULL WHERE id = $1", [id]);
+  else await query("UPDATE employees SET status = 'Inactive', end_date = COALESCE(end_date, CURRENT_DATE) WHERE id = $1", [id]);
+  revalidatePath("/employees");
+}

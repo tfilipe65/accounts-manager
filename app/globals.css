@@ -109,3 +109,28 @@ html[data-splash-seen] .splash { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .splash * { animation-duration: 0.01s !important; animation-delay: 0s !important; }
 }
+
+/* Hints and "nothing chosen yet" messages look the same in every field: grey and italic. This covers the grey
+   text inside an empty box and a drop-down that is still on its empty choice ("Pay employees", "Select client",
+   "Choose the entry…"). The choices in the opened list stay normal, except the empty one. */
+:root {
+  --hint: #8a8f94;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--hint);
+  font-style: italic;
+  opacity: 1;
+}
+select:has(option:checked[value=""]) {
+  color: var(--hint);
+  font-style: italic;
+}
+select option {
+  color: var(--foreground);
+  font-style: normal;
+}
+select option[value=""] {
+  color: var(--hint);
+  font-style: italic;
+}

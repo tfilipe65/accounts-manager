@@ -652,7 +652,6 @@ function PartEditor({
       <select value={part.kind} onChange={(e) => onChange({ kind: e.target.value as PartDraft["kind"], invoice_id: "" })} className="input w-44 text-xs">
         <option value="account">An account</option>
         <option value={kind}>{kind === "purchase" ? "Purchase invoice paid" : "Sales invoice paid"}</option>
-        <option value="none">Not linked</option>
       </select>
       {part.kind === "account" && (
         <>
@@ -676,7 +675,6 @@ function PartEditor({
             ))}
         </select>
       )}
-      {part.kind === "none" && <span className="py-2 text-xs text-neutral-500">Only moves the bank balance.</span>}
       <input value={part.note} onChange={(e) => onChange({ note: e.target.value })} placeholder="Note (optional)" className="input w-44 text-xs" />
       {showAmount && <input type="number" step="0.01" value={part.amount} onChange={(e) => onChange({ amount: e.target.value })} placeholder="Amount" className="input w-28 text-right text-xs" />}
     </div>

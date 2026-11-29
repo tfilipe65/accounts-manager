@@ -238,6 +238,7 @@ export async function acceptStatement(input: AcceptInput): Promise<{ error?: str
     const sign = l.amount >= 0 ? 1 : -1;
     for (const p of l.parts) {
       if (!Number.isFinite(p.amount) || Math.abs(p.amount) < 0.005) return { error: `${n}: a part has no amount.` };
+      if (p.kind === "none") return { error: `${n}: choose an account or an invoice. An entry linked to nothing moves the bank balance but has no other side, so the books go out of balance.` };
       if (p.kind === "account" && !p.account_no) return { error: `${n}: choose an account.` };
       if (p.kind === "sales" && !p.sales_invoice_id) return { error: `${n}: choose the sales invoice.` };
       if (p.kind === "purchase" && !p.purchase_invoice_id) return { error: `${n}: choose the purchase invoice.` };
