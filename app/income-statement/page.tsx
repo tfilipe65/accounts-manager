@@ -14,12 +14,12 @@ export default async function IncomeStatementPage() {
   const rows = buildRows(s, "months");
   const revenue = sum(s.revenue);
 
-  const compare: { label: string; now: number; before: number }[] = [
-    { label: "Revenue", now: revenue, before: sum(previous.revenue) },
-    { label: "Gross profit", now: sum(s.grossProfit), before: sum(previous.grossProfit) },
-    { label: "Operating expenses", now: sum(s.operatingExpenses), before: sum(previous.operatingExpenses) },
-    { label: "Operating result", now: sum(s.operatingResult), before: sum(previous.operatingResult) },
-    { label: "Net income", now: sum(s.netIncome), before: sum(previous.netIncome) },
+  const compare: { label: string; scope: string; now: number; before: number }[] = [
+    { label: "Revenue", scope: "revenue", now: revenue, before: sum(previous.revenue) },
+    { label: "Gross profit", scope: "gross", now: sum(s.grossProfit), before: sum(previous.grossProfit) },
+    { label: "Operating expenses", scope: "opex", now: sum(s.operatingExpenses), before: sum(previous.operatingExpenses) },
+    { label: "Operating result", scope: "operating", now: sum(s.operatingResult), before: sum(previous.operatingResult) },
+    { label: "Net income", scope: "net", now: sum(s.netIncome), before: sum(previous.netIncome) },
   ];
 
   return (
@@ -34,7 +34,7 @@ export default async function IncomeStatementPage() {
         </Link>
       </div>
 
-      <StatementTable columns={periodLabels("months")} rows={rows} revenueTotal={revenue} compact />
+      <StatementTable columns={periodLabels("months")} rows={rows} revenueTotal={revenue} compact drill={{ year, view: "months" }} />
 
       <div className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold text-primary">Against {year - 1}</h2>
@@ -53,8 +53,16 @@ export default async function IncomeStatementPage() {
               {compare.map((c) => (
                 <tr key={c.label}>
                   <td className="px-4 py-2 font-medium">{c.label}</td>
-                  <td className="px-4 py-2 text-right">{fmt(c.now)}</td>
-                  <td className="px-4 py-2 text-right text-neutral-600">{fmt(c.before)}</td>
+                  <td className="px-4 py-2 text-right">
+                    <Link href={`/statement-lines?year=${year}&scope=${c.scope}&view=months&period=0`} className="hover:text-primary hover:underline">
+                      {fmt(c.now)}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-2 text-right text-neutral-600">
+                    <Link href={`/statement-lines?year=${year - 1}&scope=${c.scope}&view=months&period=0`} className="hover:text-primary hover:underline">
+                      {fmt(c.before)}
+                    </Link>
+                  </td>
                   <td className="px-4 py-2 text-right">{fmt(c.now - c.before)}</td>
                   <td className="px-4 py-2 text-right text-neutral-600">
                     {Math.abs(c.before) > 0.005 ? `${(((c.now - c.before) / Math.abs(c.before)) * 100).toFixed(1)}%` : "—"}

@@ -65,7 +65,7 @@ export default async function VatReportPage({ searchParams }: { searchParams: Pr
                     </tr>
                   ))}
                   {!monthlyFiler && <tr className="border-b border-line bg-background font-semibold">
-                    <td className="px-4 py-2">
+                    <td className="whitespace-nowrap py-2 pl-12 pr-4">
                       {g.year} Q{g.quarter} total
                     </td>
                     <td className="px-4 py-2 text-right">{fmt(out)}</td>

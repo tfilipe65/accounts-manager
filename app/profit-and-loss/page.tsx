@@ -23,7 +23,7 @@ export default async function ProfitAndLossPage() {
           Month by month &rarr;
         </Link>
       </div>
-      <StatementTable columns={periodLabels("quarters")} rows={rows} revenueTotal={sum(s.revenue)} />
+      <StatementTable columns={periodLabels("quarters")} rows={rows} revenueTotal={sum(s.revenue)} drill={{ year, view: "quarters" }} />
       <p className="text-xs text-neutral-500">
         Operating expenses are the overheads of running the business. Other income &amp; gains and other expenses &amp; losses sit below the operating result, so
         one-off items do not flatter or hide how the core business performed. Proforma invoices are never counted.

@@ -163,7 +163,7 @@ export default async function SummaryPage() {
       </div>
 
       <Block title={`Profit & Loss ${year}`}>
-        <StatementTable columns={periodLabels("quarters")} rows={rows} revenueTotal={revenue} compact />
+        <StatementTable columns={periodLabels("quarters")} rows={rows} revenueTotal={revenue} compact drill={{ year, view: "quarters" }} />
       </Block>
 
       <Block title="Balance Sheet">
