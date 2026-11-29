@@ -123,6 +123,8 @@ export async function listBankTransactions(bankAccountId: number, year?: number)
     description: string | null;
     sales_invoice_number: string | null;
     purchase_invoice_number: string | null;
+    sales_party: string | null;
+    purchase_party: string | null;
     account_no: number | null;
     account_name: string | null;
     employee_name: string | null;
@@ -141,11 +143,14 @@ export async function listBankTransactions(bankAccountId: number, year?: number)
     `SELECT bt.id, bt.payment_date, bt.description, bt.split_id, bt.sales_invoice_id, bt.purchase_invoice_id, bt.employee_id,
             si.invoice_number AS sales_invoice_number,
             pi.invoice_number AS purchase_invoice_number,
+            cu.name AS sales_party, su.name AS purchase_party,
             bt.account_no, a.name AS account_name, e.name AS employee_name, bt.transfer_id, bt.reconciled,
             bt.vat_perc, bt.in_amount, bt.in_vat, bt.out_amount, bt.out_vat
      FROM bank_transactions bt
      LEFT JOIN sales_invoices si ON si.id = bt.sales_invoice_id
      LEFT JOIN purchase_invoices pi ON pi.id = bt.purchase_invoice_id
+     LEFT JOIN customers cu ON cu.id = si.customer_id
+     LEFT JOIN suppliers su ON su.id = pi.supplier_id
      LEFT JOIN accounts a ON a.account_no = bt.account_no
      LEFT JOIN employees e ON e.id = bt.employee_id
      WHERE bt.bank_account_id = $1 AND ($2::int IS NULL OR EXTRACT(YEAR FROM bt.payment_date) = $2::int)
@@ -159,9 +164,9 @@ export async function listBankTransactions(bankAccountId: number, year?: number)
     link_label: r.transfer_id
       ? "Transfer between accounts"
       : r.sales_invoice_number
-        ? `Sales invoice ${r.sales_invoice_number}`
+        ? `Sales invoice ${r.sales_invoice_number}${r.sales_party ? ` · ${r.sales_party}` : ""}`
         : r.purchase_invoice_number
-          ? `Purchase invoice ${r.purchase_invoice_number}`
+          ? `Purchase invoice ${r.purchase_invoice_number}${r.purchase_party ? ` · ${r.purchase_party}` : ""}`
           : r.account_no
             ? `${r.account_no} ${r.account_name ?? ""}`.trim()
             : null,
