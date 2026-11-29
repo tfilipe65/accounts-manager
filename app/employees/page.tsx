@@ -1,3 +1,4 @@
+import TableFilter from "@/components/TableFilter";
 import Link from "next/link";
 import { listEmployees } from "@/lib/actions/employee-actions";
 import { deleteEmployeeAction } from "@/lib/actions/employee-form-actions";
@@ -22,6 +23,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-primary">Employees</h1>
+        <TableFilter placeholder="Search by name, position…" />
         <div className="flex items-center gap-4">
           <span className="text-sm text-neutral-600">
             {active} active &middot; paid in {year}: <span className="font-semibold">{fmt(paidYear)}</span>
@@ -38,7 +40,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full text-sm">
+        <table data-filter-table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line bg-background text-left text-xs font-semibold uppercase tracking-wide text-neutral-600">
               <th className="px-4 py-2">Name</th>

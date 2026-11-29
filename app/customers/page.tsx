@@ -1,3 +1,4 @@
+import TableFilter from "@/components/TableFilter";
 import { taxify } from "@/lib/tax-label";
 import Link from "next/link";
 import { query } from "@/lib/db";
@@ -27,6 +28,7 @@ export default async function CustomersPage() {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-primary">{labels.client}</h1>
+        <TableFilter placeholder="Search by name, town, phone, email…" />
         <div className="flex items-center gap-4">
           <span className="text-sm text-neutral-600">{customers.length} {labels.client.toLowerCase()}</span>
           <Link href="/customers/new" className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark">
@@ -36,7 +38,7 @@ export default async function CustomersPage() {
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full text-sm">
+        <table data-filter-table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line bg-background text-left text-xs font-semibold uppercase tracking-wide text-neutral-600">
               <th className="px-4 py-2">Name</th>

@@ -1,3 +1,4 @@
+import TableFilter from "@/components/TableFilter";
 import Link from "next/link";
 import { listOpeningBalances } from "@/lib/actions/opening-balance-actions";
 import { createOpeningBalanceFormAction, deleteOpeningBalanceAction } from "@/lib/actions/opening-balance-form-actions";
@@ -31,6 +32,7 @@ export default async function OpeningBalancePage({ searchParams }: { searchParam
             {showAll ? `Show ${year} only` : "Show all years"}
           </Link>
         </div>
+        <TableFilter dates placeholder="Search by account, description, amount…" />
         <span className={`text-sm ${Math.abs(totalDebit - totalCredit) > 0.005 ? "font-semibold text-credit" : "text-neutral-600"}`}>
           {Math.abs(totalDebit - totalCredit) > 0.005 ? `Out of balance by ${fmt(totalDebit - totalCredit)}` : "Balanced"}
         </span>
@@ -41,7 +43,7 @@ export default async function OpeningBalancePage({ searchParams }: { searchParam
       <OpeningBalanceForm accounts={accounts} action={createOpeningBalanceFormAction} closedThroughYear={closedThroughYear} registerDiff={openingDiff} />
 
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full text-sm">
+        <table data-filter-table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line bg-background text-left text-xs font-semibold uppercase tracking-wide text-neutral-600">
               <th className="px-4 py-2">Date</th>

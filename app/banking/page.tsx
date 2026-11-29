@@ -1,3 +1,4 @@
+import TableFilter from "@/components/TableFilter";
 import { taxify } from "@/lib/tax-label";
 import { getLabels } from "@/lib/labels";
 import Link from "next/link";
@@ -100,6 +101,7 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-primary">Banks &amp; Cash</h1>
+        <TableFilter dates placeholder="Search by description, supplier, amount…" />
         <div className="flex items-center gap-4 text-sm">
           <a href={`/banking/export?account=${active.key}${showAll ? "" : `&year=${year}`}`} className="text-primary hover:underline">
             Export statement (CSV)
@@ -163,7 +165,7 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
       />
 
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full text-sm">
+        <table data-filter-table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line bg-background text-left text-xs font-semibold uppercase tracking-wide text-neutral-600">
               <th className="px-3 py-2" title="Matched with the bank statement">
@@ -179,7 +181,7 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            <tr className="bg-background text-neutral-600">
+            <tr data-filter-keep className="bg-background text-neutral-600">
               <td className="px-4 py-2" colSpan={6}>
                 {showAll ? "Opening balance" : `Balance brought forward (before ${year})`}
               </td>
@@ -192,7 +194,7 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
                 const first = item.rows[0];
                 return (
                   <Fragment key={item.splitId}>
-                    <tr className="bg-background/60 hover:bg-background">
+                    <tr data-group={item.splitId} className="bg-background/60 hover:bg-background">
                       <td className="px-3 py-2">
                         <ReconcileToggle id={first.id} checked={item.reconciled} />
                       </td>
@@ -220,7 +222,7 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
                     {item.rows.map((p) => {
                       const part = p.in_amount + p.in_vat - p.out_amount - p.out_vat;
                       return (
-                        <tr key={p.id} className="text-xs text-neutral-600">
+                        <tr key={p.id} data-group={item.splitId} className="text-xs text-neutral-600">
                           <td />
                           <td />
                           <td className="py-1 pl-10 pr-4">{partNote(p)}</td>

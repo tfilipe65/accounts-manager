@@ -1,3 +1,4 @@
+import TableFilter from "@/components/TableFilter";
 import Link from "next/link";
 import { listJournalEntries } from "@/lib/actions/journal-actions";
 import { createJournalEntryFormAction, deleteJournalEntryAction, deleteJournalGroupAction } from "@/lib/actions/journal-form-actions";
@@ -26,6 +27,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-primary">Journal Entries</h1>
+        <TableFilter dates placeholder="Search by account, description, amount…" />
         <Link href={showAll ? "/journal" : "/journal?all=1"} className="text-sm text-primary hover:underline">
           {showAll ? `Show ${year} only` : "Show all years"}
         </Link>
@@ -36,7 +38,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
       <JournalEntryForm accounts={accounts} action={createJournalEntryFormAction} closedThroughYear={closedThroughYear} registerDiff={journalDiff} />
 
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full text-sm">
+        <table data-filter-table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line bg-background text-left text-xs font-semibold uppercase tracking-wide text-neutral-600">
               <th className="px-4 py-2">Date</th>

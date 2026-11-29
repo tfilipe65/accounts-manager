@@ -1,3 +1,4 @@
+import TableFilter from "@/components/TableFilter";
 import Link from "next/link";
 import { query } from "@/lib/db";
 import { listSubgroupOptions } from "@/lib/actions/account-actions";
@@ -66,6 +67,7 @@ export default async function ChartOfAccountsPage() {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-primary">Chart of Accounts</h1>
+        <TableFilter placeholder="Search by number or name…" />
         <div className="flex items-center gap-4">
           <span className="text-sm text-neutral-600">{accounts.length} accounts</span>
           <Link href="/chart-of-accounts/subsections" className="text-sm text-primary hover:underline">
@@ -86,7 +88,7 @@ export default async function ChartOfAccountsPage() {
 
       <div className="flex flex-col gap-6">
         {Array.from(byGroup.values()).map(({ group, bySubgroup }) => (
-          <section key={group.group_no} className="rounded-lg border border-line bg-surface">
+          <section key={group.group_no} data-filter-box className="rounded-lg border border-line bg-surface">
             <header className="flex items-center justify-between border-b border-line px-4 py-3">
               <h2 className="font-semibold text-primary">
                 {group.group_no}. {group.group_name}
@@ -97,7 +99,7 @@ export default async function ChartOfAccountsPage() {
             </header>
             <div className="divide-y divide-line">
               {Array.from(bySubgroup.entries()).map(([subgroupNo, rows]) => (
-                <div key={subgroupNo} className="px-4 py-3">
+                <div key={subgroupNo} data-filter-box className="px-4 py-3">
                   <h3 className="mb-2 flex items-baseline justify-between text-sm font-semibold text-neutral-700">
                     <span>
                       {subgroupNo} &middot; {rows[0].subgroup_name}{" "}
@@ -107,7 +109,7 @@ export default async function ChartOfAccountsPage() {
                     </span>
                     <span className="pr-[8.5rem] font-mono text-sm">{money(rows.reduce((s, a) => s + balanceOf(a), 0))}</span>
                   </h3>
-                  <table className="w-full text-sm">
+                  <table data-filter-table className="w-full text-sm">
                     <tbody>
                       {rows.map((a) => (
                         <tr key={a.account_no} className="hover:bg-background">

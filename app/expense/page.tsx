@@ -1,3 +1,4 @@
+import TableFilter from "@/components/TableFilter";
 import { taxify } from "@/lib/tax-label";
 import { getLabels } from "@/lib/labels";
 import Link from "next/link";
@@ -24,13 +25,14 @@ export default async function ExpensePage({ searchParams }: { searchParams: Prom
             {showAll ? `Show ${year} only` : "Show all years"}
           </Link>
         </div>
+        <TableFilter dates placeholder="Search by invoice, supplier, amount…" />
         <Link href="/expense/new" className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark">
           + New invoice
         </Link>
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full text-sm">
+        <table data-filter-table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line bg-background text-left text-xs font-semibold uppercase tracking-wide text-neutral-600">
               <th className="px-4 py-2">Invoice #</th>

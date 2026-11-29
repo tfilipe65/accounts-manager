@@ -1,3 +1,4 @@
+import TableFilter from "@/components/TableFilter";
 import { getReceivablesAgeing, getPayablesAgeing, type AgeingRow } from "@/lib/actions/ageing-actions";
 import { getEffectiveReportingYear } from "@/lib/reporting-year";
 import { reportingYearCutoffDate } from "@/lib/reporting-year-utils";
@@ -11,7 +12,7 @@ function AgeingTable({ title, rows, totalOutstanding, partyLabel }: { title: str
         <span className="text-sm text-neutral-600">Total outstanding: {fmt(totalOutstanding)}</span>
       </div>
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full text-sm">
+        <table data-filter-table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line bg-background text-left text-xs font-semibold uppercase tracking-wide text-neutral-600">
               <th className="px-4 py-2">Invoice #</th>
@@ -58,7 +59,10 @@ export default async function AgeingPage() {
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <h1 className="text-2xl font-semibold text-primary">Ageing</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold text-primary">Ageing</h1>
+          <TableFilter dates placeholder="Search by invoice, client, supplier…" />
+        </div>
         <p className="text-sm text-neutral-600">{cutoff ? `As of ${cutoff} (end of ${year})` : "As of today"}</p>
       </div>
       <AgeingTable title="Accounts Receivable" rows={receivables.rows} totalOutstanding={receivables.totalOutstanding} partyLabel="Client" />

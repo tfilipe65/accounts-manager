@@ -1,3 +1,4 @@
+import TableFilter from "@/components/TableFilter";
 import Link from "next/link";
 import { query } from "@/lib/db";
 import { formatDate } from "@/lib/formatters";
@@ -21,6 +22,7 @@ export default async function ProjectsPage() {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-primary">{labels.project}</h1>
+        <TableFilter placeholder="Search by code, name, status…" />
         <div className="flex items-center gap-4">
           <span className="text-sm text-neutral-600">{projects.length} {labels.project.toLowerCase()}</span>
           <Link href="/projects/new" className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark">
@@ -30,7 +32,7 @@ export default async function ProjectsPage() {
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full text-sm">
+        <table data-filter-table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line bg-background text-left text-xs font-semibold uppercase tracking-wide text-neutral-600">
               <th className="px-4 py-2">Code</th>
