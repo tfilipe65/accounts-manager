@@ -1,3 +1,4 @@
+import { safeReturn } from "@/lib/return-to";
 import { notFound } from "next/navigation";
 import JournalEntryForm from "@/components/JournalEntryForm";
 import { getJournalEntry } from "@/lib/actions/journal-actions";
@@ -6,7 +7,8 @@ import { listAllAccountOptions } from "@/lib/actions/reference-actions";
 import { getClosedThroughYear } from "@/lib/year-close";
 import { getRegisterDiffs } from "@/lib/actions/balance-diagnostics-actions";
 
-export default async function EditJournalEntryPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditJournalEntryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ next?: string }> }) {
+  const returnTo = safeReturn((await searchParams).next);
   const { id } = await params;
   const entryId = Number(id);
   const [entry, accounts, closedThroughYear, { journalDiff }] = await Promise.all([
@@ -23,7 +25,7 @@ export default async function EditJournalEntryPage({ params }: { params: Promise
       <JournalEntryForm
         accounts={accounts}
         initial={entry}
-        action={updateJournalEntryFormAction.bind(null, entryId)}
+        action={updateJournalEntryFormAction.bind(null, entryId, returnTo)}
         submitLabel="Save entry"
         closedThroughYear={closedThroughYear}
         registerDiff={journalDiff}

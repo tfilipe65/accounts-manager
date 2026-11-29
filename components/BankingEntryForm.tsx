@@ -19,6 +19,7 @@ type FormState = { error?: string; success?: boolean } | undefined;
 export default function BankingEntryForm({
   bankAccountId,
   bankAccountKey,
+  returnTo,
   accounts,
   salesInvoices,
   purchaseInvoices,
@@ -34,6 +35,8 @@ export default function BankingEntryForm({
   bankAccountId: number;
   /** Where to go after saving an edited split. */
   bankAccountKey?: string;
+  /** After saving an edit, go back here (the list the Edit button was clicked on). */
+  returnTo?: string | null;
   accounts: AccountOption[];
   salesInvoices: InvoiceOption[];
   purchaseInvoices: InvoiceOption[];
@@ -173,7 +176,7 @@ export default function BankingEntryForm({
     const result = initialSplit ? await updateSplit(initialSplit.splitId, input) : await createSplit(input);
     setSplitBusy(false);
     if (result.error) return setSplitError(result.error);
-    if (initialSplit) router.push(`/banking${bankAccountKey ? `?account=${bankAccountKey}` : ""}`);
+    if (initialSplit) router.push(returnTo ?? `/banking${bankAccountKey ? `?account=${bankAccountKey}` : ""}`);
     else resetAll();
   }
 

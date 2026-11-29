@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { safeReturn } from "@/lib/return-to";
 import { revalidatePath } from "next/cache";
 import {
   createBankTransaction,
@@ -57,6 +58,7 @@ export async function createBankTransactionFormAction(
 export async function updateBankTransactionFormAction(
   id: number,
   bankAccountKey: string,
+  next: string | null,
   _prev: { error?: string } | undefined,
   fd: FormData
 ) {
@@ -68,7 +70,7 @@ export async function updateBankTransactionFormAction(
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Could not save the transaction." };
   }
-  redirect(`/banking?account=${bankAccountKey}`);
+  redirect(safeReturn(next) ?? `/banking?account=${bankAccountKey}`);
 }
 
 export async function deleteBankTransactionAction(id: number, bankAccountKey: string) {

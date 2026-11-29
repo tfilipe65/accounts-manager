@@ -39,7 +39,7 @@ export default async function StatementLinesPage({ searchParams }: { searchParam
           {result.resultLabel} for {result.periodLabel}: <strong className="text-base text-primary">{fmt(result.result)}</strong>
         </p>
       )}
-      <DrillList sections={result.sections} />
+      <DrillList sections={result.sections} returnTo={`/statement-lines?year=${year}&scope=${encodeURIComponent(q.scope ?? "")}&view=${view}&period=${period}`} />
     </div>
   );
 }

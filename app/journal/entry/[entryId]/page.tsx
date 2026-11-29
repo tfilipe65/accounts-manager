@@ -1,3 +1,4 @@
+import { safeReturn } from "@/lib/return-to";
 import { notFound } from "next/navigation";
 import JournalEntryForm from "@/components/JournalEntryForm";
 import { getJournalGroup } from "@/lib/actions/journal-actions";
@@ -7,7 +8,8 @@ import { getRegisterDiffs } from "@/lib/actions/balance-diagnostics-actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function EditJournalGroupPage({ params }: { params: Promise<{ entryId: string }> }) {
+export default async function EditJournalGroupPage({ params, searchParams }: { params: Promise<{ entryId: string }>; searchParams: Promise<{ next?: string }> }) {
+  const returnTo = safeReturn((await searchParams).next);
   const { entryId } = await params;
   const [lines, accounts, closedThroughYear, { journalDiff }] = await Promise.all([
     getJournalGroup(entryId),
@@ -23,6 +25,7 @@ export default async function EditJournalGroupPage({ params }: { params: Promise
       <JournalEntryForm
         accounts={accounts}
         initialGroup={{ entryId, lines }}
+        returnTo={returnTo}
         submitLabel="Save entry"
         closedThroughYear={closedThroughYear}
         registerDiff={journalDiff}

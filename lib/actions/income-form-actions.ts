@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { safeReturn } from "@/lib/return-to";
 import { createSalesInvoice, updateSalesInvoice, deleteSalesInvoice, type SalesInvoiceInput } from "@/lib/actions/income-actions";
 
 function toInput(fd: FormData): SalesInvoiceInput {
@@ -30,7 +31,7 @@ export async function createIncomeFormAction(_prev: { error?: string } | undefin
   redirect("/income");
 }
 
-export async function updateIncomeFormAction(id: number, _prev: { error?: string } | undefined, fd: FormData) {
+export async function updateIncomeFormAction(id: number, next: string | null, _prev: { error?: string } | undefined, fd: FormData) {
   const input = toInput(fd);
   if (!input.invoice_number) return { error: "Invoice number is required." };
   if (!input.customer_id) return { error: "Select a client." };
@@ -40,7 +41,7 @@ export async function updateIncomeFormAction(id: number, _prev: { error?: string
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Could not save the invoice." };
   }
-  redirect("/income");
+  redirect(safeReturn(next) ?? "/income");
 }
 
 export async function deleteIncomeAction(id: number) {

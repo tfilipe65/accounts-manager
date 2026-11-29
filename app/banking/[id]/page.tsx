@@ -1,3 +1,4 @@
+import { safeReturn } from "@/lib/return-to";
 import { notFound } from "next/navigation";
 import {
   getBankTransaction,
@@ -11,7 +12,8 @@ import { listEmployeeOptions } from "@/lib/actions/employee-actions";
 import { getClosedThroughYear } from "@/lib/year-close";
 import BankingEntryForm from "@/components/BankingEntryForm";
 
-export default async function EditBankTransactionPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditBankTransactionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ next?: string }> }) {
+  const returnTo = safeReturn((await searchParams).next);
   const { id } = await params;
   const txId = Number(id);
   const [txn, bankAccounts, accounts, salesInvoices, purchaseInvoices, closedThroughYear, employees] = await Promise.all([
@@ -48,7 +50,7 @@ export default async function EditBankTransactionPage({ params }: { params: Prom
         employees={employees}
         initial={txn}
         submitLabel="Save"
-        action={updateBankTransactionFormAction.bind(null, txId, bankAccount?.key ?? "")}
+        action={updateBankTransactionFormAction.bind(null, txId, bankAccount?.key ?? "", returnTo)}
         closedThroughYear={closedThroughYear}
       />
     </div>

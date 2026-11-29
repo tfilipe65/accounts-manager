@@ -26,6 +26,7 @@ export default function JournalEntryForm({
   action = createJournalEntryFormAction,
   initial,
   initialGroup,
+  returnTo,
   submitLabel = "Add entry",
   closedThroughYear,
   registerDiff = 0,
@@ -35,6 +36,8 @@ export default function JournalEntryForm({
   initial?: JournalEntryInput;
   /** An existing multi-line entry being edited: the form opens already in multi-line mode, filled in. */
   initialGroup?: { entryId: string; lines: JournalEntryInput[] };
+  /** After saving an edit, go back here (the list the Edit button was clicked on). */
+  returnTo?: string | null;
   submitLabel?: string;
   closedThroughYear: number | null;
   /** Debits minus credits already saved in this register (whole register), for the out-of-balance warning. */
@@ -114,7 +117,7 @@ export default function JournalEntryForm({
     const result = initialGroup ? await updateJournalGroup(initialGroup.entryId, lines) : await createJournalGroup(lines);
     setGroupBusy(false);
     if (result.error) return setGroupError(result.error);
-    if (initialGroup) router.push("/journal");
+    if (initialGroup) router.push(returnTo ?? "/journal");
     else resetAll();
   }
 

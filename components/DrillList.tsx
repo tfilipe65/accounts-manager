@@ -5,11 +5,12 @@
 
 import Link from "next/link";
 import type { DrillSection, DrillItem } from "@/lib/actions/statement-drill-actions";
+import { withReturn } from "@/lib/return-to";
 import { formatDate, formatMoney as fmt } from "@/lib/formatters";
 
 const SOURCE_LABEL: Record<DrillItem["source"], string> = { journal: "Journal", bank: "Bank", sales: "Sales invoice", purchase: "Purchase invoice" };
 
-export default function DrillList({ sections }: { sections: DrillSection[] }) {
+export default function DrillList({ sections, returnTo }: { sections: DrillSection[]; returnTo: string }) {
   return (
     <div className="flex flex-col gap-6">
       {sections.map((s) => (
@@ -47,7 +48,7 @@ export default function DrillList({ sections }: { sections: DrillSection[] }) {
                     <td className={`whitespace-nowrap px-3 py-2 text-right ${i.amount < 0 ? "text-credit" : ""}`}>{fmt(i.amount)}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-right">
                       {i.openHref ? (
-                        <Link href={i.openHref} className="rounded border border-line px-3 py-0.5 text-xs font-medium text-primary hover:bg-background">
+                        <Link href={withReturn(i.openHref, returnTo)} className="rounded border border-line px-3 py-0.5 text-xs font-medium text-primary hover:bg-background">
                           Edit
                         </Link>
                       ) : (

@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { safeReturn } from "@/lib/return-to";
 import { createPurchaseInvoice, updatePurchaseInvoice, deletePurchaseInvoice, type PurchaseInvoiceInput } from "@/lib/actions/expense-actions";
 
 function toInput(fd: FormData): PurchaseInvoiceInput {
@@ -28,7 +29,7 @@ export async function createExpenseFormAction(_prev: { error?: string } | undefi
   redirect("/expense");
 }
 
-export async function updateExpenseFormAction(id: number, _prev: { error?: string } | undefined, fd: FormData) {
+export async function updateExpenseFormAction(id: number, next: string | null, _prev: { error?: string } | undefined, fd: FormData) {
   const input = toInput(fd);
   if (!input.invoice_number) return { error: "Invoice number is required." };
   if (!input.supplier_id) return { error: "Select a supplier." };
@@ -38,7 +39,7 @@ export async function updateExpenseFormAction(id: number, _prev: { error?: strin
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Could not save the invoice." };
   }
-  redirect("/expense");
+  redirect(safeReturn(next) ?? "/expense");
 }
 
 export async function deleteExpenseAction(id: number) {

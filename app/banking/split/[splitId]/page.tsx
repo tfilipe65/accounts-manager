@@ -1,3 +1,4 @@
+import { safeReturn } from "@/lib/return-to";
 import { notFound } from "next/navigation";
 import { getSplitRows, listBankAccounts, listOpenSalesInvoiceOptions, listOpenPurchaseInvoiceOptions } from "@/lib/actions/banking-actions";
 import { listAccountOptions } from "@/lib/actions/reference-actions";
@@ -9,7 +10,8 @@ import BankingEntryForm from "@/components/BankingEntryForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function EditSplitPage({ params }: { params: Promise<{ splitId: string }> }) {
+export default async function EditSplitPage({ params, searchParams }: { params: Promise<{ splitId: string }>; searchParams: Promise<{ next?: string }> }) {
+  const returnTo = safeReturn((await searchParams).next);
   const { splitId } = await params;
   const found = await getSplitRows(splitId);
   if (!found) notFound();
@@ -33,6 +35,7 @@ export default async function EditSplitPage({ params }: { params: Promise<{ spli
       <BankingEntryForm
         bankAccountId={found.bankAccountId}
         bankAccountKey={bank?.key}
+        returnTo={returnTo}
         accounts={accounts}
         salesInvoices={salesInvoices}
         purchaseInvoices={purchaseInvoices}

@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { safeReturn } from "@/lib/return-to";
 import { createJournalEntry, updateJournalEntry, deleteJournalEntry, deleteJournalGroup, type JournalEntryInput } from "@/lib/actions/journal-actions";
 
 function toInput(fd: FormData): JournalEntryInput {
@@ -35,7 +36,7 @@ export async function createJournalEntryFormAction(
   return { success: true };
 }
 
-export async function updateJournalEntryFormAction(id: number, _prev: { error?: string } | undefined, fd: FormData) {
+export async function updateJournalEntryFormAction(id: number, next: string | null, _prev: { error?: string } | undefined, fd: FormData) {
   const input = toInput(fd);
   const error = validate(input);
   if (error) return { error };
@@ -44,7 +45,7 @@ export async function updateJournalEntryFormAction(id: number, _prev: { error?: 
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Could not save the entry." };
   }
-  redirect("/journal");
+  redirect(safeReturn(next) ?? "/journal");
 }
 
 export async function deleteJournalGroupAction(entryId: string) {

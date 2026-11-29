@@ -1,3 +1,4 @@
+import { safeReturn } from "@/lib/return-to";
 import { notFound } from "next/navigation";
 import ExpenseForm from "@/components/ExpenseForm";
 import { updateExpenseFormAction } from "@/lib/actions/expense-form-actions";
@@ -5,7 +6,8 @@ import { getPurchaseInvoiceForEdit, listPurchaseInvoicesForCredit } from "@/lib/
 import { listSupplierOptions, listExpenseAccountOptions, listProjectOptions } from "@/lib/actions/reference-actions";
 import { getClosedThroughYear } from "@/lib/year-close";
 
-export default async function EditExpensePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditExpensePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ next?: string }> }) {
+  const returnTo = safeReturn((await searchParams).next);
   const { id } = await params;
   const invoiceId = Number(id);
   const invoice = await getPurchaseInvoiceForEdit(invoiceId);
@@ -28,7 +30,7 @@ export default async function EditExpensePage({ params }: { params: Promise<{ id
           accounts={accounts}
           projects={projects}
           initial={invoice}
-          action={updateExpenseFormAction.bind(null, invoiceId)}
+          action={updateExpenseFormAction.bind(null, invoiceId, returnTo)}
           closedThroughYear={closedThroughYear}
           creditTargets={creditTargets}
         />

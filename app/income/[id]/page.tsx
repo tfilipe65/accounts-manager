@@ -1,3 +1,4 @@
+import { safeReturn } from "@/lib/return-to";
 import { notFound } from "next/navigation";
 import IncomeForm from "@/components/IncomeForm";
 import { updateIncomeFormAction } from "@/lib/actions/income-form-actions";
@@ -5,7 +6,8 @@ import { getSalesInvoiceForEdit, listInvoicesForCredit } from "@/lib/actions/inc
 import { listCustomerOptions, listIncomeAccountOptions, listProjectOptions, listProductOptions } from "@/lib/actions/reference-actions";
 import { getClosedThroughYear } from "@/lib/year-close";
 
-export default async function EditIncomePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditIncomePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ next?: string }> }) {
+  const returnTo = safeReturn((await searchParams).next);
   const { id } = await params;
   const invoiceId = Number(id);
   const invoice = await getSalesInvoiceForEdit(invoiceId);
@@ -30,7 +32,7 @@ export default async function EditIncomePage({ params }: { params: Promise<{ id:
           projects={projects}
           products={products}
           initial={invoice}
-          action={updateIncomeFormAction.bind(null, invoiceId)}
+          action={updateIncomeFormAction.bind(null, invoiceId, returnTo)}
           closedThroughYear={closedThroughYear}
           creditTargets={creditTargets}
         />
