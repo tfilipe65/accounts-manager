@@ -43,9 +43,6 @@ export default function SupplierForm({ action, initial }: { action: (prev: FormS
         <Field label={tx("VAT Number")}>
           <input name="vat_number" defaultValue={initial?.vat_number ?? ""} className="input" />
         </Field>
-        <Field label="COC Number">
-          <input name="coc_number" defaultValue={initial?.coc_number ?? ""} className="input" />
-        </Field>
         <Field label="Intra-Community">
           <select name="intra_community" defaultValue={initial?.intra_community ?? ""} className="input">
             <option value="">&mdash;</option>
