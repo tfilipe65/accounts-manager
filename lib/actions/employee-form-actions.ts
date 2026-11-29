@@ -24,6 +24,7 @@ function toInput(fd: FormData): EmployeeInput {
     iban: str(fd, "iban"),
     start_date: str(fd, "start_date"),
     end_date: str(fd, "end_date"),
+    restart_date: str(fd, "restart_date"),
     monthly_salary: salary === "" ? null : Number(salary),
     status: String(fd.get("status") || "Active") === "Inactive" ? "Inactive" : "Active",
     notes: str(fd, "notes"),
@@ -57,6 +58,6 @@ export async function deleteEmployeeAction(id: number) {
   await deleteEmployee(id);
 }
 
-export async function setEmployeeActiveAction(id: number, active: boolean) {
-  await setEmployeeActive(id, active);
+export async function setEmployeeActiveAction(id: number, active: boolean, date: string) {
+  return setEmployeeActive(id, active, date);
 }

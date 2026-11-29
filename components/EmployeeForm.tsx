@@ -47,8 +47,11 @@ export default function EmployeeForm({ action, initial }: { action: (prev: FormS
         <Field label="Start date">
           <input type="date" name="start_date" defaultValue={initial?.start_date ?? ""} className="input" />
         </Field>
-        <Field label="End date">
+        <Field label="Left on">
           <input type="date" name="end_date" defaultValue={initial?.end_date ?? ""} className="input" />
+        </Field>
+        <Field label="Returned on">
+          <input type="date" name="restart_date" defaultValue={initial?.restart_date ?? ""} className="input" />
         </Field>
         <Field label="Monthly salary">
           <input type="number" step="0.01" name="monthly_salary" defaultValue={initial?.monthly_salary ?? ""} className="input" />

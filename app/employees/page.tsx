@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { listEmployees } from "@/lib/actions/employee-actions";
-import { deleteEmployeeAction, setEmployeeActiveAction } from "@/lib/actions/employee-form-actions";
+import { deleteEmployeeAction } from "@/lib/actions/employee-form-actions";
+import EmployeeStatusButton from "@/components/EmployeeStatusButton";
 import { getEffectiveReportingYear } from "@/lib/reporting-year";
 import { formatDate, formatMoney as fmt } from "@/lib/formatters";
 
@@ -8,6 +9,8 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
   const { inactive } = await searchParams;
   const showInactive = inactive === "1";
   const year = await getEffectiveReportingYear();
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const everyone = await listEmployees(year);
   // Employees who have left are kept (what they were paid stays in the books) but are off the list unless asked for.
   const employees = showInactive ? everyone : everyone.filter((e) => e.status === "Active");
@@ -58,21 +61,22 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
                 </td>
                 <td className="px-4 py-2">{e.position}</td>
                 <td className="px-4 py-2">{e.status}</td>
-                <td className="px-4 py-2">{e.start_date ? formatDate(e.start_date) : ""}</td>
+                <td className="px-4 py-2">
+                  {e.start_date ? formatDate(e.start_date) : ""}
+                  {e.status === "Inactive" && e.end_date && <div className="text-xs text-neutral-500">left {formatDate(e.end_date)}</div>}
+                  {e.status === "Active" && e.restart_date && (
+                    <div className="text-xs text-neutral-500">
+                      returned {formatDate(e.restart_date)}
+                      {e.end_date ? ` (left ${formatDate(e.end_date)})` : ""}
+                    </div>
+                  )}
+                </td>
                 <td className="px-4 py-2 text-right">{e.monthly_salary != null ? fmt(e.monthly_salary) : ""}</td>
                 <td className="px-4 py-2 text-right">{fmt(e.paid_year)}</td>
                 <td className="px-4 py-2 text-right">{fmt(e.paid_total)}</td>
                 <td className="px-4 py-2 text-right">
                   <div className="flex items-center justify-end gap-3">
-                    <form action={setEmployeeActiveAction.bind(null, e.id, e.status !== "Active")}>
-                      <button
-                        type="submit"
-                        className="whitespace-nowrap rounded border border-line px-2 py-0.5 text-xs text-neutral-700 hover:bg-background"
-                        title={e.status === "Active" ? "They have left: remove them from the list. What they were paid stays in the books." : "Bring them back to the list"}
-                      >
-                        {e.status === "Active" ? "Make inactive" : "Make active"}
-                      </button>
-                    </form>
+                    <EmployeeStatusButton id={e.id} active={e.status === "Active"} today={today} />
                     <Link href={`/employees/${e.id}`} className="text-xs text-primary hover:underline">
                       Edit
                     </Link>

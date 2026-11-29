@@ -21,7 +21,10 @@ export type EmployeeInput = {
   email: string | null;
   iban: string | null;
   start_date: string | null;
+  /** The last day they worked, when they left. */
   end_date: string | null;
+  /** The day they came back, when they left and returned. */
+  restart_date: string | null;
   monthly_salary: number | null;
   status: "Active" | "Inactive";
   /** direct: site and workshop staff (a cost of sales); office: office and management (an operating expense). */
@@ -37,6 +40,8 @@ export type EmployeeListRow = {
   position: string | null;
   status: "Active" | "Inactive";
   start_date: string | null;
+  end_date: string | null;
+  restart_date: string | null;
   monthly_salary: number | null;
   paid_year: number;
   paid_total: number;
@@ -51,11 +56,13 @@ export async function listEmployees(year: number): Promise<EmployeeListRow[]> {
     position: string | null;
     status: "Active" | "Inactive";
     start_date: string | null;
+    end_date: string | null;
+    restart_date: string | null;
     monthly_salary: string | null;
     paid_year: string;
     paid_total: string;
   }>(
-    `SELECT e.id, e.name, e.position, e.status, e.start_date, e.monthly_salary,
+    `SELECT e.id, e.name, e.position, e.status, e.start_date::text, e.end_date::text, e.restart_date::text, e.monthly_salary,
             COALESCE(p.paid_year, 0) AS paid_year, COALESCE(p.paid_total, 0) AS paid_total
      FROM employees e
      LEFT JOIN (
@@ -79,7 +86,7 @@ export async function getEmployee(id: number): Promise<Employee | null> {
   await requireSession();
   const r = await queryOne<Omit<Employee, "monthly_salary"> & { monthly_salary: string | null }>(
     `SELECT id, name, position, vat_number, social_security_number, address, zip, city, country, telephone, email, iban,
-            start_date, end_date, monthly_salary, status, cost_type, notes
+            start_date, end_date, restart_date, monthly_salary, status, cost_type, notes
      FROM employees WHERE id = $1`,
     [id]
   );
@@ -124,7 +131,7 @@ export async function listEmployeePayments(employeeId: number): Promise<Employee
 }
 
 const COLUMNS = `name, position, vat_number, social_security_number, address, zip, city, country, telephone, email, iban,
-  start_date, end_date, monthly_salary, status, notes, cost_type`;
+  start_date, end_date, monthly_salary, status, notes, cost_type, restart_date`;
 
 function values(input: EmployeeInput): unknown[] {
   return [
@@ -145,12 +152,13 @@ function values(input: EmployeeInput): unknown[] {
     input.status,
     input.notes,
     input.cost_type,
+    input.restart_date,
   ];
 }
 
 export async function createEmployee(input: EmployeeInput): Promise<void> {
   await requireSession();
-  await query(`INSERT INTO employees (${COLUMNS}) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`, values(input));
+  await query(`INSERT INTO employees (${COLUMNS}) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`, values(input));
   revalidatePath("/employees");
 }
 
@@ -158,7 +166,7 @@ export async function updateEmployee(id: number, input: EmployeeInput): Promise<
   await requireSession();
   await query(
     `UPDATE employees SET name=$2, position=$3, vat_number=$4, social_security_number=$5, address=$6, zip=$7, city=$8, country=$9,
-       telephone=$10, email=$11, iban=$12, start_date=$13, end_date=$14, monthly_salary=$15, status=$16, notes=$17, cost_type=$18 WHERE id=$1`,
+       telephone=$10, email=$11, iban=$12, start_date=$13, end_date=$14, monthly_salary=$15, status=$16, notes=$17, cost_type=$18, restart_date=$19 WHERE id=$1`,
     [id, ...values(input)]
   );
   revalidatePath("/employees");
@@ -177,12 +185,22 @@ export async function deleteEmployee(id: number): Promise<void> {
 }
 
 /**
- * An employee who leaves is made Inactive: they drop off the list and out of the choices for payments, but what they
- * were paid stays in the books. Their leaving date is set to today when it was empty; making them Active again clears it.
+ * An employee who leaves is made Inactive on the day they left: they drop off the list and out of the choices for
+ * payments, but what they were paid stays in the books. Bringing them back records the day they returned; the date
+ * they left is kept, so a gap in their employment can be seen.
  */
-export async function setEmployeeActive(id: number, active: boolean): Promise<void> {
+export async function setEmployeeActive(id: number, active: boolean, date: string): Promise<{ error?: string }> {
   await requireSession();
-  if (active) await query("UPDATE employees SET status = 'Active', end_date = NULL WHERE id = $1", [id]);
-  else await query("UPDATE employees SET status = 'Inactive', end_date = COALESCE(end_date, CURRENT_DATE) WHERE id = $1", [id]);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Enter the date." };
+  const emp = await queryOne<{ start_date: string | null; end_date: string | null }>("SELECT start_date::text, end_date::text FROM employees WHERE id = $1", [id]);
+  if (!emp) return { error: "That employee no longer exists." };
+  if (active) {
+    if (emp.end_date && date < emp.end_date) return { error: `They left on ${emp.end_date.split("-").reverse().join("/")}: the restart date cannot be before that.` };
+    await query("UPDATE employees SET status = 'Active', restart_date = $2 WHERE id = $1", [id, date]);
+  } else {
+    if (emp.start_date && date < emp.start_date) return { error: `They started on ${emp.start_date.split("-").reverse().join("/")}: the leaving date cannot be before that.` };
+    await query("UPDATE employees SET status = 'Inactive', end_date = $2 WHERE id = $1", [id, date]);
+  }
   revalidatePath("/employees");
+  return {};
 }
