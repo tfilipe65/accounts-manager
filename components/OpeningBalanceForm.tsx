@@ -7,6 +7,9 @@ import { confirmClosedYearWrite } from "@/lib/year-close-client";
 import AccountSelect from "@/components/AccountSelect";
 import DebitCreditHelp from "@/components/DebitCreditHelp";
 import BalanceHeadsUp from "@/components/BalanceHeadsUp";
+import OppositeSuggestions from "@/components/OppositeSuggestions";
+import type { Suggestion } from "@/lib/actions/suggestion-actions";
+import { formatMoney as fmt } from "@/lib/formatters";
 
 type FormState = { error?: string; success?: boolean } | undefined;
 
@@ -31,6 +34,9 @@ export default function OpeningBalanceForm({
   const [accountNo, setAccountNo] = useState<number | "">(initial?.account_no ?? "");
   const [debit, setDebit] = useState(initial?.debit ? String(initial.debit) : "");
   const [credit, setCredit] = useState(initial?.credit ? String(initial.credit) : "");
+  const [pair, setPair] = useState<Suggestion | null>(null);
+  const side = (Number(debit) || 0) > 0 && !(Number(credit) > 0) ? "debit" : (Number(credit) || 0) > 0 && !(Number(debit) > 0) ? "credit" : null;
+  const amount = Math.max(Number(debit) || 0, Number(credit) || 0);
 
   useEffect(() => {
     if (state?.success && !initial) {
@@ -38,6 +44,7 @@ export default function OpeningBalanceForm({
       setAccountNo("");
       setDebit("");
       setCredit("");
+      setPair(null);
     }
   }, [state, initial]);
 
@@ -70,13 +77,33 @@ export default function OpeningBalanceForm({
         </Field>
       </div>
 
-      <BalanceHeadsUp
+      {!initial && (
+        <OppositeSuggestions
+          kind="opening"
+          accountNo={accountNo}
+          side={side}
+          amount={amount}
+          pickedAccountNo={pair?.account_no}
+          onPick={setPair}
+          pickLabel="is added together with this line, so the opening balance stays balanced"
+        />
+      )}
+      {pair && side && (
+        <p className="flex flex-wrap items-center gap-2 rounded-md border border-debit/40 bg-debit/10 px-3 py-2 text-sm text-debit">
+          <input type="hidden" name="pair_account_no" value={pair.account_no} />
+          ✓ Will also add the other side: <strong>{side === "debit" ? "credit" : "debit"} {fmt(amount)}</strong> on <strong>{pair.account_no} {pair.name}</strong>.
+          <button type="button" onClick={() => setPair(null)} className="text-xs underline">
+            Remove
+          </button>
+        </p>
+      )}
+      {!pair && <BalanceHeadsUp
         kind="opening"
         registerDiff={registerDiff}
         previous={initial ? { debit: initial.debit, credit: initial.credit } : undefined}
         debit={Number(debit) || 0}
         credit={Number(credit) || 0}
-      />
+      />}
 
       {state?.error && <p className="text-sm text-red-700">{state.error}</p>}
 
@@ -86,7 +113,7 @@ export default function OpeningBalanceForm({
           disabled={pending}
           className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-60"
         >
-          {pending ? "Saving…" : submitLabel}
+          {pending ? "Saving…" : pair ? "Add both lines" : submitLabel}
         </button>
       </div>
     </form>

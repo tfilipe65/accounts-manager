@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import {
   createOpeningBalance,
+  createOpeningBalancePair,
   updateOpeningBalance,
   deleteOpeningBalance,
   balanceOpeningBalance,
@@ -32,8 +33,10 @@ export async function createOpeningBalanceFormAction(
   const input = toInput(fd);
   const error = validate(input);
   if (error) return { error };
+  const pair = Number(fd.get("pair_account_no")) || null;
   try {
-    await createOpeningBalance(input);
+    if (pair) await createOpeningBalancePair(input, pair);
+    else await createOpeningBalance(input);
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Could not save the opening balance." };
   }

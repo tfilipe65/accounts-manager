@@ -11,6 +11,7 @@ import VatSelect from "@/components/VatSelect";
 import AccountSelect from "@/components/AccountSelect";
 import DebitCreditHelp from "@/components/DebitCreditHelp";
 import BalanceHeadsUp from "@/components/BalanceHeadsUp";
+import OppositeSuggestions from "@/components/OppositeSuggestions";
 import { useTx } from "@/components/TaxLabel";
 
 type FormState = { error?: string; success?: boolean } | undefined;
@@ -69,6 +70,9 @@ export default function JournalEntryForm({
   const totalCredit = num(credit) + extras.reduce((s, e) => s + num(e.credit), 0);
   const difference = Math.round((totalDebit - totalCredit) * 100) / 100;
   const balanced = Math.abs(difference) < 0.005 && totalDebit > 0;
+
+  const side = num(debit) > 0 && !(num(credit) > 0) ? "debit" : num(credit) > 0 && !(num(debit) > 0) ? "credit" : null;
+  const lineAmount = Math.max(num(debit), num(credit));
 
   const resetAll = () => {
     formRef.current?.reset();
@@ -244,6 +248,20 @@ export default function JournalEntryForm({
         </div>
       )}
 
+      {!multi && !initial && !initialGroup && (
+        <OppositeSuggestions
+          kind="journal"
+          accountNo={accountNo}
+          side={side}
+          amount={lineAmount}
+          pickLabel="fills in the matching line below"
+          onPick={(s) => {
+            // the matching line opens below with the opposite side and the same amount, ready to add
+            setExtras([blankExtra({ account_no: s.account_no, ...(side === "debit" ? { credit: String(lineAmount) } : { debit: String(lineAmount) }) })]);
+            setMulti(true);
+          }}
+        />
+      )}
       {!multi && (
         <BalanceHeadsUp
           kind="journal"

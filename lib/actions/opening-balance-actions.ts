@@ -6,7 +6,7 @@
 // transaction).
 
 import { revalidatePath } from "next/cache";
-import { query, queryOne } from "@/lib/db";
+import { query, queryOne, withTransaction } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
 import { assertYearOpen } from "@/lib/year-close";
 import { requireAccountByRole } from "@/lib/roles";
@@ -111,4 +111,19 @@ export async function balanceOpeningBalance(role: "share_capital" | "retained_ea
     debit: diff < 0 ? -diff : 0,
     credit: diff > 0 ? diff : 0,
   });
+}
+
+/** A line and the matching line on another account, saved together: the other side is whatever balances the first. */
+export async function createOpeningBalancePair(input: OpeningBalanceInput, pairAccountNo: number): Promise<void> {
+  const session = await requireSession();
+  await assertYearOpen(input.date, session);
+  const net = Math.round((input.debit - input.credit) * 100) / 100;
+  if (Math.abs(net) < 0.005) throw new Error("Enter the amount on the debit or the credit side.");
+  if (pairAccountNo === input.account_no) throw new Error("The other side must be a different account.");
+  await withTransaction(async (client) => {
+    const sql = "INSERT INTO opening_balances (date, account_no, description, debit, credit) VALUES ($1,$2,$3,$4,$5)";
+    await client.query(sql, [input.date, input.account_no, input.description, input.debit, input.credit]);
+    await client.query(sql, [input.date, pairAccountNo, input.description, net < 0 ? -net : 0, net > 0 ? net : 0]);
+  });
+  revalidatePath("/opening-balance");
 }
