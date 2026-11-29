@@ -1,15 +1,12 @@
 "use server";
 
 // What is behind a number on the Income Statement / Profit & Loss: every ledger entry that makes up the clicked line,
-// for the clicked month, quarter or whole year, and the means to correct the account an entry was booked to.
+// for the clicked month, quarter or whole year. Each entry links to its own edit page.
 // The entries come from the same four places as getStatement() (pl-actions.ts): journal lines, bank entries booked
 // straight to an account, and the lines of sales and purchase invoices, so the list always adds up to the number.
 
-import { revalidatePath } from "next/cache";
-import { query, queryOne, withTransaction } from "@/lib/db";
+import { query, queryOne } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
-import { assertYearOpen } from "@/lib/year-close";
-import { assertLineAccounts } from "@/lib/account-rules";
 
 export type DrillSource = "journal" | "bank" | "sales" | "purchase";
 
@@ -170,47 +167,4 @@ export async function listStatementTransactions(input: { year: number; scope: st
   });
   const result = def.resultLabel ? sections.reduce((t, s) => t + (s.kind === "income" ? s.total : -s.total), 0) : null;
   return { title: def.title, periodLabel, sections, result, resultLabel: def.resultLabel };
-}
-
-/** Book one entry to another account (the correction of a wrong classification). Only the account changes. */
-export async function reclassifyEntry(input: { source: DrillSource; id: number; accountNo: number }): Promise<{ error?: string }> {
-  const session = await requireSession();
-  const { source, id, accountNo } = input;
-  if (!Number.isInteger(id) || !Number.isInteger(accountNo)) return { error: "Choose an account." };
-  const acct = await queryOne<{ account_no: number; name: string }>("SELECT account_no, name FROM accounts WHERE account_no = $1", [accountNo]);
-  if (!acct) return { error: "That account does not exist." };
-  try {
-    if (source === "journal") {
-      const row = await queryOne<{ date: string; employee_id: number | null }>("SELECT date::text, employee_id FROM journal_entries WHERE id = $1", [id]);
-      if (!row) return { error: "That entry no longer exists." };
-      if (row.employee_id) return { error: "This is a payroll line: its account comes from the payroll run." };
-      await assertYearOpen(row.date, session);
-      await query("UPDATE journal_entries SET account_no = $2 WHERE id = $1", [id, accountNo]);
-    } else if (source === "bank") {
-      const row = await queryOne<{ date: string; account_no: number | null }>("SELECT payment_date::text AS date, account_no FROM bank_transactions WHERE id = $1", [id]);
-      if (!row || row.account_no == null) return { error: "That entry no longer exists." };
-      await assertYearOpen(row.date, session);
-      await query("UPDATE bank_transactions SET account_no = $2 WHERE id = $1", [id, accountNo]);
-    } else if (source === "sales") {
-      const row = await queryOne<{ date: string }>("SELECT si.date::text AS date FROM sales_invoice_lines l JOIN sales_invoices si ON si.id = l.sales_invoice_id WHERE l.id = $1", [id]);
-      if (!row) return { error: "That invoice line no longer exists." };
-      await assertYearOpen(row.date, session);
-      await withTransaction(async (client) => {
-        await assertLineAccounts(client, "income", [accountNo]);
-        await client.query("UPDATE sales_invoice_lines SET account_no = $2 WHERE id = $1", [id, accountNo]);
-      });
-    } else {
-      const row = await queryOne<{ date: string }>("SELECT pi.date::text AS date FROM purchase_invoice_lines l JOIN purchase_invoices pi ON pi.id = l.purchase_invoice_id WHERE l.id = $1", [id]);
-      if (!row) return { error: "That invoice line no longer exists." };
-      await assertYearOpen(row.date, session);
-      await withTransaction(async (client) => {
-        await assertLineAccounts(client, "expense", [accountNo]);
-        await client.query("UPDATE purchase_invoice_lines SET account_no = $2 WHERE id = $1", [id, accountNo]);
-      });
-    }
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : "Could not change the account." };
-  }
-  for (const p of ["/income-statement", "/profit-and-loss", "/statement-lines", "/summary", "/trial-balance", "/banking", "/income", "/expense", "/journal", "/"]) revalidatePath(p);
-  return {};
 }

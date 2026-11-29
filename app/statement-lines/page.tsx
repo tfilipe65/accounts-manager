@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { listStatementTransactions } from "@/lib/actions/statement-drill-actions";
-import { listAllAccountOptions } from "@/lib/actions/reference-actions";
 import { getEffectiveReportingYear } from "@/lib/reporting-year";
 import { formatMoney as fmt } from "@/lib/formatters";
 import DrillList from "@/components/DrillList";
@@ -16,10 +15,7 @@ export default async function StatementLinesPage({ searchParams }: { searchParam
   const year = Number(q.year) || (await getEffectiveReportingYear());
   const view = q.view === "quarters" ? "quarters" : "months";
   const period = Number(q.period) || 0;
-  const [result, accounts] = await Promise.all([
-    listStatementTransactions({ year, scope: q.scope ?? "", view, period }),
-    listAllAccountOptions(),
-  ]);
+  const result = await listStatementTransactions({ year, scope: q.scope ?? "", view, period });
   if (!result) notFound();
   const back = view === "quarters" ? "/profit-and-loss" : "/income-statement";
 
@@ -32,7 +28,7 @@ export default async function StatementLinesPage({ searchParams }: { searchParam
           </Link>
           <h1 className="text-2xl font-semibold text-primary">{result.title}</h1>
           <p className="text-sm text-neutral-600">
-            What makes up this line for {result.periodLabel}. Click <strong>Change account</strong> to book an entry to another account, or <strong>Edit</strong> to edit the whole entry.
+            What makes up this line for {result.periodLabel}. Click <strong>Edit</strong> on an entry to change it, for example to book it to another account.
           </p>
         </div>
         <TableFilter placeholder="Search these entries…" />
@@ -43,7 +39,7 @@ export default async function StatementLinesPage({ searchParams }: { searchParam
           {result.resultLabel} for {result.periodLabel}: <strong className="text-base text-primary">{fmt(result.result)}</strong>
         </p>
       )}
-      <DrillList sections={result.sections} accounts={accounts} />
+      <DrillList sections={result.sections} />
     </div>
   );
 }
