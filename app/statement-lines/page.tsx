@@ -32,7 +32,7 @@ export default async function StatementLinesPage({ searchParams }: { searchParam
           </Link>
           <h1 className="text-2xl font-semibold text-primary">{result.title}</h1>
           <p className="text-sm text-neutral-600">
-            What makes up this line for {result.periodLabel}. Click <strong>Change account</strong> to book an entry to another account, or <strong>Open</strong> to edit the whole entry.
+            What makes up this line for {result.periodLabel}. Click <strong>Change account</strong> to book an entry to another account, or <strong>Edit</strong> to edit the whole entry.
           </p>
         </div>
         <TableFilter placeholder="Search these entries…" />

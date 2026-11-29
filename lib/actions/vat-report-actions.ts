@@ -113,3 +113,54 @@ export async function getVatReport(year?: number): Promise<{ rows: VatQuarterRow
   const rows = Array.from(byQuarter.values()).sort((a, b) => a.year - b.year || a.quarter - b.quarter);
   return { rows, totalOutput: monthly.totalOutput, totalInput: monthly.totalInput, totalNet: monthly.totalNet };
 }
+
+export type VatRateRow = { direction: "sales" | "purchases"; year: number; month: number; rate: number; vat: number; base: number };
+
+/**
+ * The same figures as getVatReportMonthly, split by the rate charged (23%, 13%, 6%, exempt), with the amount the tax
+ * was charged on. Summing the vat of every row gives exactly the monthly report's totals.
+ */
+export async function getVatReportByRate(year?: number): Promise<VatRateRow[]> {
+  await requireSession();
+  const yearFilter = year ?? null;
+  const sales = await query<{ year: number; month: number; rate: string | null; vat: string; base: string }>(
+    `
+    SELECT year, month, rate, SUM(vat) AS vat, SUM(base) AS base FROM (
+      SELECT EXTRACT(YEAR FROM si.date)::int AS year, EXTRACT(MONTH FROM si.date)::int AS month, ROUND(sil.vat_perc::numeric, 4) AS rate,
+             sil.quantity * sil.price_ex_vat * (1 - sil.discount_perc) * sil.vat_perc AS vat,
+             sil.quantity * sil.price_ex_vat * (1 - sil.discount_perc) AS base
+      FROM sales_invoice_lines sil JOIN sales_invoices si ON si.id = sil.sales_invoice_id
+      WHERE si.doc_type <> 'Proforma'
+      UNION ALL
+      SELECT EXTRACT(YEAR FROM payment_date)::int, EXTRACT(MONTH FROM payment_date)::int,
+             ROUND(COALESCE(vat_perc, in_vat / NULLIF(in_amount, 0))::numeric, 4), in_vat, in_amount
+      FROM bank_transactions WHERE account_no IS NOT NULL AND in_vat <> 0
+    ) x WHERE $1::int IS NULL OR year = $1::int GROUP BY 1, 2, 3
+  `,
+    [yearFilter]
+  );
+  const purchases = await query<{ year: number; month: number; rate: string | null; vat: string; base: string }>(
+    `
+    SELECT year, month, rate, SUM(vat) AS vat, SUM(base) AS base FROM (
+      SELECT EXTRACT(YEAR FROM pi.date)::int AS year, EXTRACT(MONTH FROM pi.date)::int AS month, ROUND(pil.vat_perc::numeric, 4) AS rate,
+             pil.amount_inc_vat - pil.amount_inc_vat / (1 + pil.vat_perc) AS vat,
+             pil.amount_inc_vat / (1 + pil.vat_perc) AS base
+      FROM purchase_invoice_lines pil JOIN purchase_invoices pi ON pi.id = pil.purchase_invoice_id
+      UNION ALL
+      SELECT EXTRACT(YEAR FROM payment_date)::int, EXTRACT(MONTH FROM payment_date)::int,
+             ROUND(COALESCE(vat_perc, out_vat / NULLIF(out_amount, 0))::numeric, 4), out_vat, out_amount
+      FROM bank_transactions WHERE account_no IS NOT NULL AND out_vat <> 0
+    ) x WHERE $1::int IS NULL OR year = $1::int GROUP BY 1, 2, 3
+  `,
+    [yearFilter]
+  );
+  const conv = (direction: VatRateRow["direction"]) => (r: { year: number; month: number; rate: string | null; vat: string; base: string }): VatRateRow => ({
+    direction,
+    year: r.year,
+    month: r.month,
+    rate: r.rate == null ? 0 : Number(r.rate),
+    vat: Number(r.vat),
+    base: Number(r.base),
+  });
+  return [...sales.map(conv("sales")), ...purchases.map(conv("purchases"))];
+}

@@ -121,7 +121,7 @@ export default function DrillList({ sections, accounts }: { sections: DrillSecti
                           {i.locked && <span className="text-xs italic text-neutral-400">payroll</span>}
                           {i.openHref && (
                             <Link href={i.openHref} className="text-xs text-primary hover:underline">
-                              Open
+                              Edit
                             </Link>
                           )}
                         </div>
