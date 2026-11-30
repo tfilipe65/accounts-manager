@@ -43,8 +43,32 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {session ? (
           // The page itself never scrolls: only this area does, so its scrollbar sits under the top bar, beside the menu.
           <main className="fixed bottom-0 left-56 right-0 top-12 overflow-y-auto px-6 pb-6 print:static print:overflow-visible print:p-0">
-            {!denied && <PrintHeader />}
-            <div className="app-main mx-auto max-w-[1800px]">{denied ? <NoAccessPage /> : children}</div>
+            {/* On screen this is plain blocks. Printed, it is a table whose empty header and footer rows repeat on every
+                page: that is what keeps a margin above and below the content on page 2, 3, ... */}
+            <table className="print-frame">
+              <thead>
+                <tr>
+                  <td>
+                    <div className="print-gap" />
+                  </td>
+                </tr>
+              </thead>
+              <tfoot>
+                <tr>
+                  <td>
+                    <div className="print-gap" />
+                  </td>
+                </tr>
+              </tfoot>
+              <tbody>
+                <tr>
+                  <td>
+                    {!denied && <PrintHeader />}
+                    <div className="app-main mx-auto max-w-[1800px]">{denied ? <NoAccessPage /> : children}</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </main>
         ) : (
           <main className="mx-auto max-w-[1400px] p-6">{children}</main>

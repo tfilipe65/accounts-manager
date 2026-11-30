@@ -78,9 +78,39 @@ body {
     padding: 0;
   }
   body {
-    padding: 12mm 14mm;
+    padding: 0 14mm;
     background: #fff;
   }
+  .print-frame {
+    display: table;
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .print-frame > thead { display: table-header-group; }
+  .print-frame > tfoot { display: table-footer-group; }
+  .print-frame > tbody { display: table-row-group; }
+  .print-frame > thead > tr,
+  .print-frame > tfoot > tr,
+  .print-frame > tbody > tr { display: table-row; }
+  .print-frame > thead > tr > td,
+  .print-frame > tfoot > tr > td,
+  .print-frame > tbody > tr > td { display: table-cell; padding: 0; }
+  .print-gap { display: block; height: 12mm; }
+}
+
+/* On screen the print frame is invisible plumbing: plain blocks, no spacers. */
+@media screen {
+  .print-frame,
+  .print-frame > thead,
+  .print-frame > tfoot,
+  .print-frame > tbody,
+  .print-frame > thead > tr,
+  .print-frame > tfoot > tr,
+  .print-frame > tbody > tr,
+  .print-frame > thead > tr > td,
+  .print-frame > tfoot > tr > td,
+  .print-frame > tbody > tr > td { display: block; padding: 0; }
+  .print-gap { display: none; }
 }
 
 /* ---- welcome splash (components/Splash.tsx; same look as desktop/index.html) ---- */

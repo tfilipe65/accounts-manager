@@ -77,8 +77,44 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             {formatDate(params.from)} to {formatDate(params.to)}
           </p>
         </div>
-        <div className="flex items-center gap-3 print:hidden">
-          <PrintButton />
+        <div className="flex flex-col items-end gap-3">
+          <div className="flex items-center gap-3 print:hidden">
+            <PrintButton />
+          </div>
+          {everything && (
+            <table className="text-sm">
+              <tbody>
+                <tr>
+                  <td className="py-0.5 pr-6 font-semibold">Opening balance</td>
+                  <td className="py-0.5 text-right font-semibold">{fmt(everything.broughtForward)}</td>
+                </tr>
+                <tr>
+                  <td className="py-0.5 pr-6 text-neutral-700">+ Income</td>
+                  <td className="py-0.5 text-right">{fmt(everything.income)}</td>
+                </tr>
+                {(Math.abs(everything.topUps) > 0.004 || Math.abs(everything.withdrawals) > 0.004) && (
+                  <tr>
+                    <td className="py-0.5 pr-6 text-neutral-700">+ Owner top-ups</td>
+                    <td className="py-0.5 text-right">{fmt(everything.topUps)}</td>
+                  </tr>
+                )}
+                <tr>
+                  <td className="py-0.5 pr-6 text-neutral-700">− Expenses</td>
+                  <td className="py-0.5 text-right">{fmt(everything.expenses)}</td>
+                </tr>
+                {(Math.abs(everything.topUps) > 0.004 || Math.abs(everything.withdrawals) > 0.004) && (
+                  <tr>
+                    <td className="py-0.5 pr-6 text-neutral-700">− Owner withdrawals</td>
+                    <td className="py-0.5 text-right">{fmt(everything.withdrawals)}</td>
+                  </tr>
+                )}
+                <tr className="border-t-2 border-primary">
+                  <td className="py-1 pr-6 font-semibold">Closing balance</td>
+                  <td className="py-1 text-right text-base font-semibold text-primary">{fmt(everything.closing)}</td>
+                </tr>
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
 
@@ -297,18 +333,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               All money in and out{params.projectId ? ` · ${projects.find((p) => p.id === params.projectId)?.code ?? ""}` : ", every bank and cash box"}
             </h2>
           </div>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <Stat label="Opening balance" value={fmt(everything.broughtForward)} />
-            <Stat label="Income" value={fmt(everything.income)} />
-            <Stat label="Expenses" value={fmt(everything.expenses)} />
-            <Stat label="Closing balance" value={fmt(everything.closing)} />
-            {(Math.abs(everything.topUps) > 0.004 || Math.abs(everything.withdrawals) > 0.004) && (
-              <>
-                <Stat label="Owner top-ups" value={fmt(everything.topUps)} />
-                <Stat label="Owner withdrawals" value={fmt(everything.withdrawals)} />
-              </>
-            )}
-          </div>
           <div className="overflow-x-auto rounded-lg border border-line bg-surface">
             <table className="w-full min-w-[64rem] text-sm">
               <thead>
@@ -362,6 +386,26 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               </tfoot>
             </table>
           </div>
+          {everything.topUp && (
+            <div className={`break-inside-avoid rounded-lg border p-4 text-sm ${everything.topUp.needed > 0 ? "border-credit" : "border-line"}`}>
+              <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Account top-up</div>
+              <p className={`mt-1 ${everything.topUp.needed > 0 ? "text-base font-semibold text-credit" : "text-neutral-700"}`}>
+                {everything.topUp.needed > 0
+                  ? `Amount required to top up the account: € ${fmt(everything.topUp.needed)} (minimum balance € ${fmt(everything.topUp.minimum)})`
+                  : `The account is above its minimum balance of € ${fmt(everything.topUp.minimum)}. No top-up is needed.`}
+              </p>
+              {everything.topUp.needed > 0 && (everything.topUp.pay.iban || everything.topUp.pay.bank) && (
+                <div className="mt-3 text-neutral-700">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500">To top up, please pay to</div>
+                  {everything.topUp.pay.bank && <div>Bank: {everything.topUp.pay.bank}</div>}
+                  {everything.topUp.pay.company && <div>Name: {everything.topUp.pay.company}</div>}
+                  {everything.topUp.pay.iban && <div>IBAN: {everything.topUp.pay.iban}</div>}
+                  {everything.topUp.pay.bic && <div>BIC / SWIFT: {everything.topUp.pay.bic}</div>}
+                  <div className="text-xs text-neutral-500">Please quote: {everything.topUp.propertyNo ?? everything.topUp.code}</div>
+                </div>
+              )}
+            </div>
+          )}
           <p className="text-xs text-neutral-500 print:hidden">Transfers between your own accounts are left out: they move money but do not add or take any away.</p>
         </>
       )}

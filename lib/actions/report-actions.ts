@@ -286,6 +286,14 @@ export type AllInOneStatement = {
   expenses: number;
   withdrawals: number;
   closing: number;
+  /** For one property with a minimum balance: what the owner must add to get back to it, and where to pay. */
+  topUp: {
+    code: string;
+    propertyNo: string | null;
+    minimum: number;
+    needed: number;
+    pay: { company: string | null; bank: string | null; iban: string | null; bic: string | null };
+  } | null;
 };
 
 /**
@@ -345,5 +353,22 @@ export async function getAllInOneStatement(from: string, to: string, projectId: 
     else { income += inn; expenses += o; }
     return { id: r.id, date: r.date, description: r.description, link_label: r.link_label, party: r.party, property: r.property, bank: r.bank, inn, out: o, balance: running };
   });
-  return { broughtForward, rows: out, totalIn, totalOut, income, topUps, expenses, withdrawals, closing: running };
+  let topUp: AllInOneStatement["topUp"] = null;
+  if (projectId != null) {
+    const pr = await query<{ code: string; property_no: string | null; minimum: string | null }>("SELECT code, property_no, minimum_balance AS minimum FROM projects WHERE id = $1", [projectId]);
+    if (pr[0]?.minimum != null) {
+      const st = await query<{ company_name: string | null; bank_name: string | null; iban: string | null; bic: string | null }>(
+        "SELECT company_name, bank_name, iban, bic FROM app_settings WHERE id = 1"
+      );
+      const minimum = Number(pr[0].minimum);
+      topUp = {
+        code: pr[0].code,
+        propertyNo: pr[0].property_no,
+        minimum,
+        needed: running < minimum ? Math.round((minimum - running) * 100) / 100 : 0,
+        pay: { company: st[0]?.company_name ?? null, bank: st[0]?.bank_name ?? null, iban: st[0]?.iban ?? null, bic: st[0]?.bic ?? null },
+      };
+    }
+  }
+  return { broughtForward, rows: out, totalIn, totalOut, income, topUps, expenses, withdrawals, closing: running, topUp };
 }
