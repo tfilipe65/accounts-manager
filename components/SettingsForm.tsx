@@ -17,7 +17,7 @@ export default function SettingsForm({ initial, accounts }: { initial: AppSettin
         <Field label="Company Name">
           <input name="company_name" defaultValue={initial.company_name} required className="input" />
         </Field>
-        <Field label={tx("VAT Number")}>
+        <Field label="NIPC">
           <input name="vat_number" defaultValue={initial.vat_number ?? ""} className="input" />
         </Field>
         <Field label="Address">
