@@ -7,6 +7,7 @@ import { sectionForPath, isAdminOnlySection } from "@/lib/sections";
 import { getLabels } from "@/lib/labels";
 import Nav from "@/components/Nav";
 import Splash from "@/components/Splash";
+import PrintHeader from "@/components/PrintHeader";
 import { TaxLabelProvider } from "@/components/TaxLabel";
 import NoAccessPage from "@/app/no-access/page";
 
@@ -42,6 +43,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {session ? (
           // The page itself never scrolls: only this area does, so its scrollbar sits under the top bar, beside the menu.
           <main className="fixed bottom-0 left-56 right-0 top-12 overflow-y-auto px-6 pb-6 print:static print:overflow-visible print:p-0">
+            {!denied && <PrintHeader />}
             <div className="app-main mx-auto max-w-[1800px]">{denied ? <NoAccessPage /> : children}</div>
           </main>
         ) : (

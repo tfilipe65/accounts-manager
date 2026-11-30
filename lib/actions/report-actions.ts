@@ -31,6 +31,8 @@ export type ReportDocument = {
   date: string;
   docType: string;
   party: string;
+  /** The property (ID, else code) each line of the document is for. */
+  property: string | null;
   net: number;
   vat: number;
   gross: number;
@@ -51,6 +53,7 @@ type LineRow = {
   date: string;
   doc_type: string;
   party: string;
+  property: string | null;
   group_party: string;
   group_account: string;
   group_project: string;
@@ -64,12 +67,16 @@ type LineRow = {
 
 export async function getInvoiceReport(p: ReportParams): Promise<InvoiceReport> {
   await requireSession();
-  const params = [p.from, p.to, p.partyId, p.projectId, p.accountNo];
+  // In a company that holds owners' money, an income document shows the property's ID in place of the owner's name.
+  const byId = !!(await query<{ p: boolean }>("SELECT property_required AS p FROM app_settings WHERE id = 1"))[0]?.p;
+  const params = [p.from, p.to, p.partyId, p.projectId, p.accountNo, byId];
 
   const sql =
     p.kind === "income"
-      ? `SELECT si.id, si.invoice_number AS number, si.date::text AS date, si.doc_type, c.name AS party,
-                c.name AS group_party,
+      ? `SELECT si.id, si.invoice_number AS number, si.date::text AS date, si.doc_type,
+                CASE WHEN $6::boolean AND pr.property_no IS NOT NULL THEN pr.property_no ELSE c.name END AS party,
+                COALESCE(pr.property_no, pr.code) AS property,
+                CASE WHEN $6::boolean AND pr.property_no IS NOT NULL THEN pr.property_no ELSE c.name END AS group_party,
                 l.account_no || ' ' || a.name AS group_account,
                 COALESCE(pr.code || ' - ' || pr.name, '(no project)') AS group_project,
                 to_char(si.date, 'YYYY-MM') AS month,
@@ -90,6 +97,7 @@ export async function getInvoiceReport(p: ReportParams): Promise<InvoiceReport> 
            AND ($3::int IS NULL OR si.customer_id = $3) AND ($4::int IS NULL OR l.project_id = $4) AND ($5::int IS NULL OR l.account_no = $5)
          ORDER BY si.date, si.invoice_number, l.line_no`
       : `SELECT pi.id, pi.invoice_number AS number, pi.date::text AS date, 'Invoice' AS doc_type, s.name AS party,
+                COALESCE(pr.property_no, pr.code) AS property,
                 s.name AS group_party,
                 l.account_no || ' ' || a.name AS group_account,
                 COALESCE(pr.code || ' - ' || pr.name, '(no project)') AS group_project,
@@ -110,7 +118,7 @@ export async function getInvoiceReport(p: ReportParams): Promise<InvoiceReport> 
            AND ($3::int IS NULL OR pi.supplier_id = $3) AND ($4::int IS NULL OR l.project_id = $4) AND ($5::int IS NULL OR l.account_no = $5)
          ORDER BY pi.date, pi.invoice_number, l.line_no`;
 
-  const lines = await query<LineRow>(sql, params);
+  const lines = await query<LineRow>(sql, p.kind === "income" ? params : params.slice(0, 5));
 
   const keep = (r: LineRow): boolean => {
     const outstanding = Number(r.invoice_gross) - Number(r.invoice_paid);
@@ -134,6 +142,7 @@ export async function getInvoiceReport(p: ReportParams): Promise<InvoiceReport> 
       date: r.date,
       docType: r.doc_type,
       party: r.party,
+      property: r.property,
       net: 0,
       vat: 0,
       gross: 0,
@@ -144,6 +153,7 @@ export async function getInvoiceReport(p: ReportParams): Promise<InvoiceReport> 
     doc.net += net;
     doc.vat += vat;
     doc.gross += gross;
+    if (r.property && doc.property && !doc.property.split(", ").includes(r.property)) doc.property += `, ${r.property}`;
     docs.set(r.id, doc);
 
     const key = groupKey(r);
@@ -250,4 +260,90 @@ export async function getBankStatement(bankAccountId: number, from: string, to: 
     };
   });
   return { account: { id: account.id, name: account.name, account_no: account.account_no }, opening: account.balance, closing: running, rows: out, totalIn, totalOut };
+}
+
+export type AllInOneRow = {
+  id: number;
+  date: string;
+  description: string | null;
+  link_label: string | null;
+  party: string | null;
+  property: string | null;
+  bank: string;
+  inn: number;
+  out: number;
+  balance: number;
+};
+
+export type AllInOneStatement = {
+  broughtForward: number;
+  rows: AllInOneRow[];
+  totalIn: number;
+  totalOut: number;
+  /** opening + income + top-ups - expenses - withdrawals = closing (top-ups and withdrawals: the owners' own money, owners' money companies only) */
+  income: number;
+  topUps: number;
+  expenses: number;
+  withdrawals: number;
+  closing: number;
+};
+
+/**
+ * One statement of everything that moved money, across every bank account and cash box (transfers between our own
+ * accounts left out, they cancel). Optionally for one property only. Money in, money out and a running balance.
+ */
+export async function getAllInOneStatement(from: string, to: string, projectId: number | null): Promise<AllInOneStatement> {
+  await requireSession();
+  const dayBefore = new Date(Date.parse(from + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
+  const move = "(bt.in_amount + bt.in_vat - bt.out_amount - bt.out_vat)";
+  let broughtForward: number;
+  if (projectId == null) {
+    broughtForward = (await listBankAccounts(dayBefore, true)).reduce((s, a) => s + a.balance, 0);
+  } else {
+    const r = await query<{ b: string }>(
+      `SELECT COALESCE(SUM(${move}), 0) AS b FROM bank_transactions bt JOIN bank_transaction_property bp ON bp.bank_transaction_id = bt.id
+       WHERE bp.project_id = $1 AND bt.transfer_id IS NULL AND bt.payment_date < $2::date`,
+      [projectId, from]
+    );
+    broughtForward = Number(r[0]?.b ?? 0);
+  }
+  const rows = await query<{
+    id: number; date: string; description: string | null; link_label: string | null; party: string | null; property: string | null; bank: string; inn: string; out: string; own: boolean;
+  }>(
+    `SELECT bt.id, bt.payment_date::text AS date, bt.description, ba.name AS bank, COALESCE(pj.property_no, pj.code) AS property,
+            -- owners' money: the owner's name is replaced by the property ID in the Property column
+            COALESCE(CASE WHEN (SELECT property_required FROM app_settings WHERE id = 1) THEN NULL ELSE cu.name END, su.name) AS party,
+            CASE WHEN si.invoice_number IS NOT NULL THEN 'Sales invoice ' || si.invoice_number
+                 WHEN pi.invoice_number IS NOT NULL THEN 'Purchase invoice ' || pi.invoice_number
+                 WHEN a.account_no IS NOT NULL THEN a.account_no || ' ' || a.name END AS link_label,
+            (bt.in_amount + bt.in_vat) AS inn, (bt.out_amount + bt.out_vat) AS out,
+            COALESCE(a.role = 'client_money', false) AS own
+     FROM bank_transactions bt
+     JOIN bank_accounts ba ON ba.id = bt.bank_account_id
+     LEFT JOIN bank_transaction_property bp ON bp.bank_transaction_id = bt.id
+     LEFT JOIN projects pj ON pj.id = bp.project_id
+     LEFT JOIN sales_invoices si ON si.id = bt.sales_invoice_id
+     LEFT JOIN customers cu ON cu.id = si.customer_id
+     LEFT JOIN purchase_invoices pi ON pi.id = bt.purchase_invoice_id
+     LEFT JOIN suppliers su ON su.id = pi.supplier_id
+     LEFT JOIN accounts a ON a.account_no = bt.account_no
+     WHERE bt.transfer_id IS NULL AND bt.payment_date >= $1::date AND bt.payment_date <= $2::date AND ($3::int IS NULL OR bp.project_id = $3::int)
+     ORDER BY bt.payment_date, bt.id`,
+    [from, to, projectId]
+  );
+  let running = broughtForward;
+  let totalIn = 0;
+  let totalOut = 0;
+  let income = 0, topUps = 0, expenses = 0, withdrawals = 0;
+  const out: AllInOneRow[] = rows.map((r) => {
+    const inn = Number(r.inn);
+    const o = Number(r.out);
+    running = Math.round((running + inn - o) * 100) / 100;
+    totalIn += inn;
+    totalOut += o;
+    if (r.own) { topUps += inn; withdrawals += o; }
+    else { income += inn; expenses += o; }
+    return { id: r.id, date: r.date, description: r.description, link_label: r.link_label, party: r.party, property: r.property, bank: r.bank, inn, out: o, balance: running };
+  });
+  return { broughtForward, rows: out, totalIn, totalOut, income, topUps, expenses, withdrawals, closing: running };
 }

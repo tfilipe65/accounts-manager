@@ -66,11 +66,20 @@ body {
   box-shadow: 0 1px 0 var(--line);
 }
 
+/* Printing: no page margin, so the browser has no room to add its own header and footer (the date, the page title, the
+   web address and the page number). The page keeps its breathing space as padding instead. */
+@page {
+  margin: 0;
+}
 @media print {
   .app-main > div:not([data-bare]) > :first-child {
     position: static;
     box-shadow: none;
     padding: 0;
+  }
+  body {
+    padding: 12mm 14mm;
+    background: #fff;
   }
 }
 

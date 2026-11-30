@@ -53,17 +53,22 @@ export default async function OwnerStatementPage({ params, searchParams }: { par
             <p className="text-sm text-neutral-600">{formatDate(s.from)} to {formatDate(s.to)}</p>
           </div>
           <div className="text-right text-sm">
-            <div className="text-base font-semibold">{p.code} · {p.name}</div>
+            <div className="text-base font-semibold">{p.name}</div>
+            <div className="text-neutral-600">{p.propertyNo ? `Property ID ${p.propertyNo} · ` : ""}{p.code}</div>
             <div className="text-neutral-600">Owner: {p.owner ?? "—"}</div>
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-4 text-sm md:grid-cols-4">
-          <div><div className="text-xs uppercase tracking-wide text-neutral-500">Balance brought forward</div><div className="text-lg font-semibold">{fmt(s.broughtForward)}</div></div>
-          <div><div className="text-xs uppercase tracking-wide text-neutral-500">Money in</div><div className="text-lg font-semibold">{fmt(s.totalIn)}</div></div>
-          <div><div className="text-xs uppercase tracking-wide text-neutral-500">Money out</div><div className="text-lg font-semibold">{fmt(s.totalOut)}</div></div>
-          <div><div className="text-xs uppercase tracking-wide text-neutral-500">Closing balance</div><div className={`text-lg font-semibold ${s.closing < 0 ? "text-credit" : "text-primary"}`}>{fmt(s.closing)}</div></div>
-        </div>
+        <table className="mt-4 w-full max-w-md text-sm">
+          <tbody className="divide-y divide-line">
+            <tr><td className="py-1.5 font-semibold">Opening balance</td><td className="py-1.5 text-right font-semibold">{fmt(s.broughtForward)}</td></tr>
+            <tr><td className="py-1.5 pl-4 text-neutral-700">+ Income (rent and bookings received)</td><td className="py-1.5 text-right">{fmt(s.income)}</td></tr>
+            <tr><td className="py-1.5 pl-4 text-neutral-700">+ Owner top-ups</td><td className="py-1.5 text-right">{fmt(s.topUps)}</td></tr>
+            <tr><td className="py-1.5 pl-4 text-neutral-700">− Expenses</td><td className="py-1.5 text-right">{fmt(s.expenses)}</td></tr>
+            <tr><td className="py-1.5 pl-4 text-neutral-700">− Owner withdrawals</td><td className="py-1.5 text-right">{fmt(s.withdrawals)}</td></tr>
+            <tr className="border-t-2 border-primary"><td className="py-1.5 font-semibold">Closing balance</td><td className={`py-1.5 text-right text-base font-semibold ${s.closing < 0 ? "text-credit" : "text-primary"}`}>{fmt(s.closing)}</td></tr>
+          </tbody>
+        </table>
 
         <table className="mt-5 w-full text-sm">
           <thead>
@@ -124,7 +129,7 @@ export default async function OwnerStatementPage({ params, searchParams }: { par
               {s.pay.company && <div>Name: {s.pay.company}</div>}
               {s.pay.iban && <div>IBAN: {s.pay.iban}</div>}
               {s.pay.bic && <div>BIC / SWIFT: {s.pay.bic}</div>}
-              <div className="text-xs text-neutral-500">Please quote: {p.code}</div>
+              <div className="text-xs text-neutral-500">Please quote: {p.propertyNo ?? p.code}</div>
             </div>
           )}
         </div>

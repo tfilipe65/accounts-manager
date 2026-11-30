@@ -6,6 +6,8 @@ import { requireAdmin } from "@/lib/auth";
 import { getCurrentCompany } from "@/lib/current-company";
 import { backupsDir, listBackups } from "@/lib/backup";
 import SettingsForm from "@/components/SettingsForm";
+import LogoPanel from "@/components/LogoPanel";
+import { getLogoVersion } from "@/lib/logo";
 import UsersPanel from "@/components/UsersPanel";
 import YearCloseForm from "@/components/YearCloseForm";
 import BackupPanel from "@/components/BackupPanel";
@@ -30,6 +32,7 @@ export default async function SettingsPage() {
     listAuditLog(100),
   ]);
   const company = await getCurrentCompany();
+  const logoVersion = await getLogoVersion();
   const backups = company ? listBackups(company.slug) : [];
   const nextYearToClose = closedThroughYear != null ? closedThroughYear + 1 : settings.reporting_year;
 
@@ -41,6 +44,11 @@ export default async function SettingsPage() {
       </div>
 
       <SettingsForm initial={settings} accounts={accounts.filter((a) => a.normal_balance === "debit")} />
+
+      <div>
+        <h2 className="mb-3 text-lg font-semibold text-primary">Company logo</h2>
+        <LogoPanel logoVersion={logoVersion} />
+      </div>
 
       <YearCloseForm closedThroughYear={closedThroughYear} nextYearToClose={nextYearToClose} canClose={nextYearToClose < new Date().getFullYear()} />
 

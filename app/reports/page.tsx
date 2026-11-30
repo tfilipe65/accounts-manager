@@ -1,10 +1,11 @@
 import { taxify } from "@/lib/tax-label";
 import Link from "next/link";
-import { getInvoiceReport, getBankStatement } from "@/lib/actions/report-actions";
+import { getInvoiceReport, getBankStatement, getAllInOneStatement } from "@/lib/actions/report-actions";
 import { listBankAccounts } from "@/lib/actions/banking-actions";
 import { listCustomerOptions, listSupplierOptions, listProjectOptions, listAllAccountOptions } from "@/lib/actions/reference-actions";
 import { getEffectiveReportingYear } from "@/lib/reporting-year";
 import { getLabels } from "@/lib/labels";
+import { isPropertyMode } from "@/lib/actions/property-actions";
 import { parseReportQuery, type ReportQuery } from "@/lib/report-params";
 import { formatDate, formatMoney as fmt } from "@/lib/formatters";
 import PrintButton from "@/components/PrintButton";
@@ -13,6 +14,9 @@ export const dynamic = "force-dynamic";
 
 const GROUP_LABEL = { party: "client / supplier", account: "account", project: "project", month: "month" } as const;
 
+// "Properties" -> "Property", "Owners" -> "Owner", "Projects" -> "Project"
+const singular = (w: string) => (/ies$/i.test(w) ? w.replace(/ies$/i, "y") : w.replace(/s$/, ""));
+
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<ReportQuery> }) {
   const taxLabel = (await getLabels()).tax;
   const tx = (s: string) => taxify(s, taxLabel);
@@ -20,6 +24,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const year = await getEffectiveReportingYear();
   const { view, params, bankAccountId } = parseReportQuery(q, year);
   const labels = await getLabels();
+  const propertyMode = await isPropertyMode();
 
   const [parties, projects, accounts, banks] = await Promise.all([
     view === "expense" ? listSupplierOptions() : listCustomerOptions(),
@@ -28,7 +33,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     listBankAccounts(undefined, true),
   ]);
   const bank = banks.find((b) => b.id === bankAccountId) ?? banks.find((b) => b.active) ?? banks[0];
-  const report = view === "bank" ? null : await getInvoiceReport(params);
+  const report = view === "bank" || view === "all" ? null : await getInvoiceReport(params);
+  const everything = view === "all" ? await getAllInOneStatement(params.from, params.to, params.projectId) : null;
   const statement = view === "bank" && bank ? await getBankStatement(bank.id, params.from, params.to) : null;
 
   const qs = new URLSearchParams({ type: view, from: params.from, to: params.to, status: params.status, group: params.groupBy });
@@ -50,13 +56,23 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const end = new Date(Date.UTC(year, endMonth, 0)).toISOString().slice(0, 10);
     return `/reports?type=${view}&from=${start}&to=${end}`;
   };
-  const partyName = view === "expense" ? "Supplier" : labels.client.replace(/s$/, "");
+  const partyName = view === "expense" ? "Supplier" : singular(labels.client);
+  // owners' money: an income document is shown by the property's ID, not by the owner's name
+  const showIds = propertyMode && view === "income";
+  const docPartyHeader = showIds ? "Property ID" : partyName;
+  const chosenProperty = params.projectId ? projects.find((p) => p.id === params.projectId) : undefined;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-primary">Inc / Exp Report</h1>
+          {chosenProperty && (
+            <p className="text-lg font-semibold text-neutral-800">
+              {chosenProperty.name}
+              {chosenProperty.property_no && <span className="ml-2 font-mono text-sm font-medium text-neutral-500">{chosenProperty.property_no}</span>}
+            </p>
+          )}
           <p className="text-sm text-neutral-600">
             {formatDate(params.from)} to {formatDate(params.to)}
           </p>
@@ -70,6 +86,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         {tab("income", "Income")}
         {tab("expense", "Expenses")}
         {tab("bank", "Bank & cash statement")}
+        {tab("all", "All in one statement")}
         <span className="mx-2 text-neutral-300">|</span>
         <span className="text-xs text-neutral-500">{year}:</span>
         {[1, 2, 3, 4].map((n) => (
@@ -90,7 +107,18 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <Field label="To">
           <input type="date" name="to" defaultValue={params.to} className="input" />
         </Field>
-        {view === "bank" ? (
+        {view === "all" ? (
+          <Field label={singular(labels.project)}>
+            <select name="project" defaultValue={params.projectId ?? ""} className="input">
+              <option value="">All</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.code} - {p.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : view === "bank" ? (
           <Field label="Account">
             <select name="bank" defaultValue={bank?.id} className="input">
               {banks.map((b) => (
@@ -113,7 +141,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 ))}
               </select>
             </Field>
-            <Field label={labels.project.replace(/s$/, "")}>
+            <Field label={singular(labels.project)}>
               <select name="project" defaultValue={params.projectId ?? ""} className="input">
                 <option value="">All</option>
                 {projects.map((p) => (
@@ -144,7 +172,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               <select name="group" defaultValue={params.groupBy} className="input">
                 {(Object.keys(GROUP_LABEL) as (keyof typeof GROUP_LABEL)[]).map((g) => (
                   <option key={g} value={g}>
-                    {g === "party" ? partyName : GROUP_LABEL[g].replace(/^./, (c) => c.toUpperCase())}
+                    {g === "party" ? docPartyHeader : GROUP_LABEL[g].replace(/^./, (c) => c.toUpperCase())}
                   </option>
                 ))}
               </select>
@@ -168,7 +196,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </div>
 
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-primary">By {GROUP_LABEL[params.groupBy] === "client / supplier" ? partyName.toLowerCase() : GROUP_LABEL[params.groupBy]}</h2>
+            <h2 className="text-lg font-semibold text-primary">By {GROUP_LABEL[params.groupBy] === "client / supplier" ? (showIds ? "property ID" : partyName.toLowerCase()) : GROUP_LABEL[params.groupBy]}</h2>
             <div className="flex gap-4 text-sm print:hidden">
               <a href={`/reports/export?${qs.toString()}&view=summary`} className="text-primary hover:underline">
                 Export summary (CSV)
@@ -220,7 +248,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   <th className="px-4 py-2">Date</th>
                   <th className="px-4 py-2">Number</th>
                   <th className="px-4 py-2">Type</th>
-                  <th className="px-4 py-2">{partyName}</th>
+                  <th className="px-4 py-2">{docPartyHeader}</th>
                   <th className="px-4 py-2 text-right">Net</th>
                   <th className="px-4 py-2 text-right">{tx("IVA")}</th>
                   <th className="px-4 py-2 text-right">Total</th>
@@ -256,9 +284,85 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               </tfoot>
             </table>
           </div>
-          <p className="text-xs text-neutral-500">
+          <p className="text-xs text-neutral-500 print:hidden">
             Amounts are the lines that match the filters; Outstanding is for the whole invoice. Proforma invoices are never included.
           </p>
+        </>
+      )}
+
+      {everything && (
+        <>
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-primary">
+              All money in and out{params.projectId ? ` · ${projects.find((p) => p.id === params.projectId)?.code ?? ""}` : ", every bank and cash box"}
+            </h2>
+          </div>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <Stat label="Opening balance" value={fmt(everything.broughtForward)} />
+            <Stat label="Income" value={fmt(everything.income)} />
+            <Stat label="Expenses" value={fmt(everything.expenses)} />
+            <Stat label="Closing balance" value={fmt(everything.closing)} />
+            {(Math.abs(everything.topUps) > 0.004 || Math.abs(everything.withdrawals) > 0.004) && (
+              <>
+                <Stat label="Owner top-ups" value={fmt(everything.topUps)} />
+                <Stat label="Owner withdrawals" value={fmt(everything.withdrawals)} />
+              </>
+            )}
+          </div>
+          <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+            <table className="w-full min-w-[64rem] text-sm">
+              <thead>
+                <tr className="border-b border-line bg-background text-left text-xs font-semibold uppercase tracking-wide text-neutral-600">
+                  <th className="px-4 py-2">Date</th>
+                  <th className="px-4 py-2">Description</th>
+                  <th className="px-4 py-2">Linked to</th>
+                  <th className="px-4 py-2">Client / supplier</th>
+                  <th className="px-4 py-2">{singular(labels.project)}</th>
+                  <th className="px-4 py-2 text-right">In</th>
+                  <th className="px-4 py-2 text-right">Out</th>
+                  <th className="px-4 py-2 text-right">Balance</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                <tr className="text-neutral-600">
+                  <td className="px-4 py-1.5 italic" colSpan={7}>
+                    Brought forward
+                  </td>
+                  <td className="px-4 py-1.5 text-right">{fmt(everything.broughtForward)}</td>
+                </tr>
+                {everything.rows.map((t) => (
+                  <tr key={t.id} className="align-top">
+                    <td className="whitespace-nowrap px-4 py-1.5">{formatDate(t.date)}</td>
+                    <td className="px-4 py-1.5">{t.description}</td>
+                    <td className="px-4 py-1.5 text-neutral-600">{t.link_label}</td>
+                    <td className="px-4 py-1.5 text-neutral-600">{t.party}</td>
+                    <td className="whitespace-nowrap px-4 py-1.5 text-neutral-600">{t.property}</td>
+                    <td className="whitespace-nowrap px-4 py-1.5 text-right text-debit">{t.inn > 0 ? fmt(t.inn) : ""}</td>
+                    <td className="whitespace-nowrap px-4 py-1.5 text-right text-credit">{t.out > 0 ? fmt(t.out) : ""}</td>
+                    <td className="whitespace-nowrap px-4 py-1.5 text-right font-medium">{fmt(t.balance)}</td>
+                  </tr>
+                ))}
+                {everything.rows.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-6 text-center text-neutral-500">
+                      No movements in this period.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-primary font-semibold">
+                  <td className="px-4 py-2" colSpan={5}>
+                    Total
+                  </td>
+                  <td className="px-4 py-2 text-right">{fmt(everything.totalIn)}</td>
+                  <td className="px-4 py-2 text-right">{fmt(everything.totalOut)}</td>
+                  <td className="px-4 py-2 text-right">{fmt(everything.closing)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <p className="text-xs text-neutral-500 print:hidden">Transfers between your own accounts are left out: they move money but do not add or take any away.</p>
         </>
       )}
 

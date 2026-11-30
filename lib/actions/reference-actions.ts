@@ -12,7 +12,7 @@ import { excludedAccountRolesFor, subgroupRolesFor, type LineKind } from "@/lib/
 
 export type AccountOption = { account_no: number; name: string; normal_balance: "debit" | "credit" };
 export type NamedOption = { id: number; name: string };
-export type ProjectOption = { id: number; code: string; name: string };
+export type ProjectOption = { id: number; code: string; name: string; property_no: string | null };
 export type ProductOption = { id: number; name: string; unit: string | null; price_ex_vat: number | null; vat_perc: number | null };
 
 // Excludes reserved accounts (AR/AP/Bank1-3/Cash) -- matches the workbook's
@@ -72,7 +72,7 @@ export async function listSupplierOptions(): Promise<NamedOption[]> {
 
 export async function listProjectOptions(): Promise<ProjectOption[]> {
   await requireSession();
-  return query<ProjectOption>("SELECT id, code, name FROM projects ORDER BY code");
+  return query<ProjectOption>("SELECT id, code, name, property_no FROM projects ORDER BY code");
 }
 
 export async function listProductOptions(): Promise<ProductOption[]> {

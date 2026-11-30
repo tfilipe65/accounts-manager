@@ -8,11 +8,11 @@ const one = (v: string | string[] | undefined): string => (Array.isArray(v) ? (v
 const int = (v: string): number | null => (v !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-export type ReportView = "income" | "expense" | "bank";
+export type ReportView = "income" | "expense" | "bank" | "all";
 
 export function parseReportQuery(q: ReportQuery, year: number): { view: ReportView; params: ReportParams; bankAccountId: number | null } {
   const type = one(q.type);
-  const view: ReportView = type === "expense" || type === "bank" ? type : "income";
+  const view: ReportView = type === "expense" || type === "bank" || type === "all" ? type : "income";
   const from = isDate(one(q.from)) ? one(q.from) : `${year}-01-01`;
   const to = isDate(one(q.to)) ? one(q.to) : `${year}-12-31`;
   const status = (["paid", "outstanding"].includes(one(q.status)) ? one(q.status) : "all") as StatusFilter;

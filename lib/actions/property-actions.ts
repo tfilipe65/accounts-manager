@@ -17,6 +17,7 @@ const MOVE = "(bt.in_amount + bt.in_vat - bt.out_amount - bt.out_vat)";
 export type OwnerRow = {
   id: number;
   code: string;
+  propertyNo: string | null;
   name: string;
   owner: string | null;
   minimum: number | null;
@@ -49,9 +50,9 @@ export async function getOwnersOverview(asOf?: string): Promise<OwnersOverview> 
   await requireSession();
   const date = asOf || new Date().toISOString().slice(0, 10);
   const rows = await query<{
-    id: number; code: string; name: string; owner: string | null; minimum: string | null; received: string; paid: string; last: string | null;
+    id: number; code: string; property_no: string | null; name: string; owner: string | null; minimum: string | null; received: string; paid: string; last: string | null;
   }>(
-    `SELECT p.id, p.code, p.name, c.name AS owner, p.minimum_balance AS minimum,
+    `SELECT p.id, p.code, p.property_no, p.name, c.name AS owner, p.minimum_balance AS minimum,
             COALESCE(m.received, 0) AS received, COALESCE(m.paid, 0) AS paid, m.last
      FROM projects p
      LEFT JOIN customers c ON c.id = p.owner_customer_id
@@ -75,6 +76,7 @@ export async function getOwnersOverview(asOf?: string): Promise<OwnersOverview> 
     return {
       id: r.id,
       code: r.code,
+      propertyNo: r.property_no,
       name: r.name,
       owner: r.owner,
       minimum,
@@ -134,10 +136,12 @@ export type StatementLine = {
   inn: number;
   out: number;
   balance: number;
+  /** income (rent and bookings received), topup / withdrawal (the owner's own money in / out), expense (paid for the property) */
+  kind: "income" | "topup" | "withdrawal" | "expense";
 };
 
 export type OwnerStatement = {
-  property: { id: number; code: string; name: string; owner: string | null; minimum: number | null };
+  property: { id: number; code: string; propertyNo: string | null; name: string; owner: string | null; minimum: number | null };
   from: string;
   to: string;
   broughtForward: number;
@@ -145,6 +149,11 @@ export type OwnerStatement = {
   closing: number;
   totalIn: number;
   totalOut: number;
+  /** The period in four parts: opening + income + top-ups - expenses - withdrawals = closing. */
+  income: number;
+  topUps: number;
+  expenses: number;
+  withdrawals: number;
   topUpNeeded: number;
   pay: { company: string | null; bank: string | null; iban: string | null; bic: string | null };
 };
@@ -152,8 +161,8 @@ export type OwnerStatement = {
 /** The statement of account of one property for a period: balance brought forward, every movement, closing balance. */
 export async function getOwnerStatement(projectId: number, from: string, to: string): Promise<OwnerStatement | null> {
   await requireSession();
-  const property = await queryOne<{ id: number; code: string; name: string; owner: string | null; minimum: string | null }>(
-    `SELECT p.id, p.code, p.name, c.name AS owner, p.minimum_balance AS minimum
+  const property = await queryOne<{ id: number; code: string; property_no: string | null; name: string; owner: string | null; minimum: string | null }>(
+    `SELECT p.id, p.code, p.property_no, p.name, c.name AS owner, p.minimum_balance AS minimum
      FROM projects p LEFT JOIN customers c ON c.id = p.owner_customer_id WHERE p.id = $1`,
     [projectId]
   );
@@ -165,15 +174,17 @@ export async function getOwnerStatement(projectId: number, from: string, to: str
     [projectId, from]
   );
   const rows = await query<{
-    id: number; date: string; ref: string | null; description: string | null; payee: string | null; inn: string; out: string;
+    id: number; date: string; ref: string | null; description: string | null; payee: string | null; inn: string; out: string; own: boolean;
   }>(
     `SELECT bt.id, bt.payment_date::text AS date,
             COALESCE(si.invoice_number, pi.invoice_number) AS ref,
             bt.description,
-            COALESCE(cu.name, su.name, a.name) AS payee,
-            (bt.in_amount + bt.in_vat) AS inn, (bt.out_amount + bt.out_vat) AS out
+            COALESCE(CASE WHEN cu.name IS NOT NULL THEN COALESCE(pj.property_no, cu.name) END, su.name, a.name) AS payee,
+            (bt.in_amount + bt.in_vat) AS inn, (bt.out_amount + bt.out_vat) AS out,
+            COALESCE(a.role = 'client_money', false) AS own
      FROM bank_transactions bt
      JOIN bank_transaction_property bp ON bp.bank_transaction_id = bt.id
+     LEFT JOIN projects pj ON pj.id = bp.project_id
      LEFT JOIN sales_invoices si ON si.id = bt.sales_invoice_id
      LEFT JOIN customers cu ON cu.id = si.customer_id
      LEFT JOIN purchase_invoices pi ON pi.id = bt.purchase_invoice_id
@@ -196,14 +207,16 @@ export async function getOwnerStatement(projectId: number, from: string, to: str
       const at = ref.lastIndexOf(suffix);
       if (at > 0 && ["", ...Array.from({ length: 9 }, (_, i) => `-${i + 2}`)].includes(ref.slice(at + suffix.length))) ref = ref.slice(0, at);
     }
-    return { id: r.id, date: r.date, ref, description: r.description, payee: r.payee, inn, out, balance: running };
+    // the owner's own money in / out (top-ups, withdrawals) is kept apart from income and expenses of the property
+    const kind: StatementLine["kind"] = r.own ? (inn > 0 ? "topup" : "withdrawal") : inn > 0 ? "income" : "expense";
+    return { id: r.id, date: r.date, ref, description: r.description, payee: r.payee, inn, out, balance: running, kind };
   });
   const minimum = property.minimum != null ? Number(property.minimum) : null;
   const settings = await queryOne<{ company_name: string | null; bank_name: string | null; iban: string | null; bic: string | null }>(
     "SELECT company_name, bank_name, iban, bic FROM app_settings WHERE id = 1"
   );
   return {
-    property: { id: property.id, code: property.code, name: property.name, owner: property.owner, minimum },
+    property: { id: property.id, code: property.code, propertyNo: property.property_no, name: property.name, owner: property.owner, minimum },
     from,
     to,
     broughtForward,
@@ -211,6 +224,10 @@ export async function getOwnerStatement(projectId: number, from: string, to: str
     closing: running,
     totalIn: lines.reduce((s, l) => s + l.inn, 0),
     totalOut: lines.reduce((s, l) => s + l.out, 0),
+    income: lines.filter((l) => l.kind === "income").reduce((s, l) => s + l.inn - l.out, 0),
+    topUps: lines.filter((l) => l.kind === "topup").reduce((s, l) => s + l.inn - l.out, 0),
+    expenses: lines.filter((l) => l.kind === "expense").reduce((s, l) => s + l.out - l.inn, 0),
+    withdrawals: lines.filter((l) => l.kind === "withdrawal").reduce((s, l) => s + l.out - l.inn, 0),
     topUpNeeded: minimum != null && running < minimum ? Math.round((minimum - running) * 100) / 100 : 0,
     pay: { company: settings?.company_name ?? null, bank: settings?.bank_name ?? null, iban: settings?.iban ?? null, bic: settings?.bic ?? null },
   };

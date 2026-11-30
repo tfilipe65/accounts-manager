@@ -72,6 +72,7 @@ export default async function OwnersPage({ searchParams }: { searchParams: Promi
             {o.rows.map((r) => (
               <tr key={r.id} className="hover:bg-background">
                 <td className="px-4 py-2">
+                  {r.propertyNo && <span className="mr-2 font-mono text-xs text-neutral-500">{r.propertyNo}</span>}
                   <Link href={`/owners/${r.id}`} className="font-medium text-primary hover:underline">{r.code}</Link>
                   <span className="text-neutral-500"> · {r.name}</span>
                 </td>
