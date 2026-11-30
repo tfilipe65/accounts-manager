@@ -8,7 +8,7 @@
 
 import { query } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
-import { listBankAccounts, type BankTransactionRow } from "@/lib/actions/banking-actions";
+import { listBankAccounts } from "@/lib/actions/banking-actions";
 
 export type ReportKind = "income" | "expense";
 export type GroupBy = "party" | "account" | "project" | "month";
@@ -182,87 +182,7 @@ export async function getInvoiceReport(p: ReportParams): Promise<InvoiceReport> 
   };
 }
 
-export type BankStatement = {
-  account: { id: number; name: string; account_no: number };
-  opening: number;
-  closing: number;
-  rows: (BankTransactionRow & { balance: number })[];
-  totalIn: number;
-  totalOut: number;
-};
-
-/** A bank or cash statement for a period: the balance before it, every line, and the balance after. */
-export async function getBankStatement(bankAccountId: number, from: string, to: string): Promise<BankStatement | null> {
-  await requireSession();
-  const dayBefore = new Date(Date.parse(from + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
-  const accounts = await listBankAccounts(dayBefore, true);
-  const account = accounts.find((a) => a.id === bankAccountId);
-  if (!account) return null;
-
-  const rows = await query<{
-    id: number;
-    payment_date: string;
-    description: string | null;
-    link_label: string | null;
-    employee_name: string | null;
-    transfer_id: string | null;
-    reconciled: boolean;
-    in_amount: string;
-    in_vat: string;
-    out_amount: string;
-    out_vat: string;
-  }>(
-    `SELECT bt.id, bt.payment_date::text AS payment_date, bt.description, bt.transfer_id, bt.reconciled, e.name AS employee_name,
-            CASE WHEN bt.transfer_id IS NOT NULL THEN 'Transfer between accounts'
-                 WHEN si.invoice_number IS NOT NULL THEN 'Sales invoice ' || si.invoice_number
-                 WHEN pi.invoice_number IS NOT NULL THEN 'Purchase invoice ' || pi.invoice_number
-                 WHEN a.account_no IS NOT NULL THEN a.account_no || ' ' || a.name END AS link_label,
-            bt.in_amount, bt.in_vat, bt.out_amount, bt.out_vat
-     FROM bank_transactions bt
-     LEFT JOIN sales_invoices si ON si.id = bt.sales_invoice_id
-     LEFT JOIN purchase_invoices pi ON pi.id = bt.purchase_invoice_id
-     LEFT JOIN accounts a ON a.account_no = bt.account_no
-     LEFT JOIN employees e ON e.id = bt.employee_id
-     WHERE bt.bank_account_id = $1 AND bt.payment_date >= $2::date AND bt.payment_date <= $3::date
-     ORDER BY bt.payment_date, bt.id`,
-    [bankAccountId, from, to]
-  );
-
-  let running = account.balance;
-  let totalIn = 0;
-  let totalOut = 0;
-  const out = rows.map((r) => {
-    const inn = Number(r.in_amount) + Number(r.in_vat);
-    const outAmt = Number(r.out_amount) + Number(r.out_vat);
-    running += inn - outAmt;
-    totalIn += inn;
-    totalOut += outAmt;
-    return {
-      id: r.id,
-      payment_date: r.payment_date,
-      description: r.description,
-      link_label: r.link_label,
-      employee_name: r.employee_name,
-      transfer_id: r.transfer_id,
-      split_id: null,
-      account_no: null,
-      sales_invoice_id: null,
-      purchase_invoice_id: null,
-      employee_id: null,
-      property: null,
-      reconciled: r.reconciled,
-      vat_perc: null,
-      in_amount: Number(r.in_amount),
-      in_vat: Number(r.in_vat),
-      out_amount: Number(r.out_amount),
-      out_vat: Number(r.out_vat),
-      balance: running,
-    };
-  });
-  return { account: { id: account.id, name: account.name, account_no: account.account_no }, opening: account.balance, closing: running, rows: out, totalIn, totalOut };
-}
-
-export type AllInOneRow = {
+export type MoneyRow = {
   id: number;
   date: string;
   description: string | null;
@@ -270,21 +190,27 @@ export type AllInOneRow = {
   party: string | null;
   property: string | null;
   bank: string;
+  transfer: boolean;
   inn: number;
   out: number;
   balance: number;
 };
 
-export type AllInOneStatement = {
+export type MoneyStatement = {
+  /** The one bank account or cash box, or null for all of them together. */
+  account: { id: number; name: string; account_no: number } | null;
   broughtForward: number;
-  rows: AllInOneRow[];
+  rows: MoneyRow[];
   totalIn: number;
   totalOut: number;
-  /** opening + income + top-ups - expenses - withdrawals = closing (top-ups and withdrawals: the owners' own money, owners' money companies only) */
+  /** opening + income + top-ups - expenses - withdrawals + transfers in - transfers out = closing
+      (top-ups and withdrawals: the owners' own money, owners' money companies only; transfers: only when one account is shown) */
   income: number;
   topUps: number;
   expenses: number;
   withdrawals: number;
+  transfersIn: number;
+  transfersOut: number;
   closing: number;
   /** For one property with a minimum balance: what the owner must add to get back to it, and where to pay. */
   topUp: {
@@ -297,35 +223,43 @@ export type AllInOneStatement = {
 };
 
 /**
- * One statement of everything that moved money, across every bank account and cash box (transfers between our own
- * accounts left out, they cancel). Optionally for one property only. Money in, money out and a running balance.
+ * The bank and cash statement: every movement of money in a period, with a running balance. For one bank account or cash
+ * box, or (bankAccountId null) for all of them together, where transfers between our own accounts are left out because
+ * they cancel. Optionally for one property only. Money in is split into income and the owners' top-ups, money out into
+ * expenses and the owners' withdrawals.
  */
-export async function getAllInOneStatement(from: string, to: string, projectId: number | null): Promise<AllInOneStatement> {
+export async function getMoneyStatement(from: string, to: string, projectId: number | null, bankAccountId: number | null): Promise<MoneyStatement | null> {
   await requireSession();
   const dayBefore = new Date(Date.parse(from + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
+  const banks = await listBankAccounts(dayBefore, true);
+  const account = bankAccountId != null ? banks.find((b) => b.id === bankAccountId) : null;
+  if (bankAccountId != null && !account) return null;
+
   const move = "(bt.in_amount + bt.in_vat - bt.out_amount - bt.out_vat)";
   let broughtForward: number;
   if (projectId == null) {
-    broughtForward = (await listBankAccounts(dayBefore, true)).reduce((s, a) => s + a.balance, 0);
+    broughtForward = account ? account.balance : banks.reduce((s, a) => s + a.balance, 0);
   } else {
     const r = await query<{ b: string }>(
       `SELECT COALESCE(SUM(${move}), 0) AS b FROM bank_transactions bt JOIN bank_transaction_property bp ON bp.bank_transaction_id = bt.id
-       WHERE bp.project_id = $1 AND bt.transfer_id IS NULL AND bt.payment_date < $2::date`,
-      [projectId, from]
+       WHERE bp.project_id = $1 AND bt.payment_date < $2::date AND ($3::int IS NULL OR bt.bank_account_id = $3::int)`,
+      [projectId, from, bankAccountId]
     );
     broughtForward = Number(r[0]?.b ?? 0);
   }
   const rows = await query<{
-    id: number; date: string; description: string | null; link_label: string | null; party: string | null; property: string | null; bank: string; inn: string; out: string; own: boolean;
+    id: number; date: string; description: string | null; link_label: string | null; party: string | null; property: string | null; bank: string; inn: string; out: string; own: boolean; transfer: boolean;
   }>(
     `SELECT bt.id, bt.payment_date::text AS date, bt.description, ba.name AS bank, COALESCE(pj.property_no, pj.code) AS property,
             -- owners' money: the owner's name is replaced by the property ID in the Property column
             COALESCE(CASE WHEN (SELECT property_required FROM app_settings WHERE id = 1) THEN NULL ELSE cu.name END, su.name) AS party,
-            CASE WHEN si.invoice_number IS NOT NULL THEN 'Sales invoice ' || si.invoice_number
+            CASE WHEN bt.transfer_id IS NOT NULL THEN 'Transfer between accounts'
+                 WHEN si.invoice_number IS NOT NULL THEN 'Sales invoice ' || si.invoice_number
                  WHEN pi.invoice_number IS NOT NULL THEN 'Purchase invoice ' || pi.invoice_number
-                 WHEN a.account_no IS NOT NULL THEN a.account_no || ' ' || a.name END AS link_label,
+                 WHEN a.account_no IS NOT NULL THEN a.account_no || ' ' || a.name END
+              || CASE WHEN e.name IS NOT NULL THEN ' · ' || e.name ELSE '' END AS link_label,
             (bt.in_amount + bt.in_vat) AS inn, (bt.out_amount + bt.out_vat) AS out,
-            COALESCE(a.role = 'client_money', false) AS own
+            COALESCE(a.role = 'client_money', false) AS own, (bt.transfer_id IS NOT NULL) AS transfer
      FROM bank_transactions bt
      JOIN bank_accounts ba ON ba.id = bt.bank_account_id
      LEFT JOIN bank_transaction_property bp ON bp.bank_transaction_id = bt.id
@@ -335,25 +269,29 @@ export async function getAllInOneStatement(from: string, to: string, projectId: 
      LEFT JOIN purchase_invoices pi ON pi.id = bt.purchase_invoice_id
      LEFT JOIN suppliers su ON su.id = pi.supplier_id
      LEFT JOIN accounts a ON a.account_no = bt.account_no
-     WHERE bt.transfer_id IS NULL AND bt.payment_date >= $1::date AND bt.payment_date <= $2::date AND ($3::int IS NULL OR bp.project_id = $3::int)
+     LEFT JOIN employees e ON e.id = bt.employee_id
+     WHERE bt.payment_date >= $1::date AND bt.payment_date <= $2::date
+       AND ($3::int IS NULL OR bp.project_id = $3::int)
+       AND ($4::int IS NOT NULL OR bt.transfer_id IS NULL)
+       AND ($4::int IS NULL OR bt.bank_account_id = $4::int)
      ORDER BY bt.payment_date, bt.id`,
-    [from, to, projectId]
+    [from, to, projectId, bankAccountId]
   );
   let running = broughtForward;
-  let totalIn = 0;
-  let totalOut = 0;
-  let income = 0, topUps = 0, expenses = 0, withdrawals = 0;
-  const out: AllInOneRow[] = rows.map((r) => {
+  let totalIn = 0, totalOut = 0, income = 0, topUps = 0, expenses = 0, withdrawals = 0, transfersIn = 0, transfersOut = 0;
+  const out: MoneyRow[] = rows.map((r) => {
     const inn = Number(r.inn);
     const o = Number(r.out);
     running = Math.round((running + inn - o) * 100) / 100;
     totalIn += inn;
     totalOut += o;
-    if (r.own) { topUps += inn; withdrawals += o; }
+    if (r.transfer) { transfersIn += inn; transfersOut += o; }
+    else if (r.own) { topUps += inn; withdrawals += o; }
     else { income += inn; expenses += o; }
-    return { id: r.id, date: r.date, description: r.description, link_label: r.link_label, party: r.party, property: r.property, bank: r.bank, inn, out: o, balance: running };
+    return { id: r.id, date: r.date, description: r.description, link_label: r.link_label, party: r.party, property: r.property, bank: r.bank, transfer: r.transfer, inn, out: o, balance: running };
   });
-  let topUp: AllInOneStatement["topUp"] = null;
+
+  let topUp: MoneyStatement["topUp"] = null;
   if (projectId != null) {
     const pr = await query<{ code: string; property_no: string | null; minimum: string | null }>("SELECT code, property_no, minimum_balance AS minimum FROM projects WHERE id = $1", [projectId]);
     if (pr[0]?.minimum != null) {
@@ -370,5 +308,8 @@ export async function getAllInOneStatement(from: string, to: string, projectId: 
       };
     }
   }
-  return { broughtForward, rows: out, totalIn, totalOut, income, topUps, expenses, withdrawals, closing: running, topUp };
+  return {
+    account: account ? { id: account.id, name: account.name, account_no: account.account_no } : null,
+    broughtForward, rows: out, totalIn, totalOut, income, topUps, expenses, withdrawals, transfersIn, transfersOut, closing: running, topUp,
+  };
 }

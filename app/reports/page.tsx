@@ -1,6 +1,6 @@
 import { taxify } from "@/lib/tax-label";
 import Link from "next/link";
-import { getInvoiceReport, getBankStatement, getAllInOneStatement } from "@/lib/actions/report-actions";
+import { getInvoiceReport, getMoneyStatement } from "@/lib/actions/report-actions";
 import { listBankAccounts } from "@/lib/actions/banking-actions";
 import { listCustomerOptions, listSupplierOptions, listProjectOptions, listAllAccountOptions } from "@/lib/actions/reference-actions";
 import { getEffectiveReportingYear } from "@/lib/reporting-year";
@@ -22,7 +22,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const tx = (s: string) => taxify(s, taxLabel);
   const q = await searchParams;
   const year = await getEffectiveReportingYear();
-  const { view, params, bankAccountId } = parseReportQuery(q, year);
+  const { view, params, bankAccountId, allBanks } = parseReportQuery(q, year);
   const labels = await getLabels();
   const propertyMode = await isPropertyMode();
 
@@ -33,15 +33,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     listBankAccounts(undefined, true),
   ]);
   const bank = banks.find((b) => b.id === bankAccountId) ?? banks.find((b) => b.active) ?? banks[0];
-  const report = view === "bank" || view === "all" ? null : await getInvoiceReport(params);
-  const everything = view === "all" ? await getAllInOneStatement(params.from, params.to, params.projectId) : null;
-  const statement = view === "bank" && bank ? await getBankStatement(bank.id, params.from, params.to) : null;
+  const report = view === "bank" ? null : await getInvoiceReport(params);
+  // the bank and cash statement: one account, or every account together, optionally for one property
+  const everything = view === "bank" && (allBanks || bank) ? await getMoneyStatement(params.from, params.to, params.projectId, allBanks ? null : (bank?.id ?? null)) : null;
 
   const qs = new URLSearchParams({ type: view, from: params.from, to: params.to, status: params.status, group: params.groupBy });
   if (params.partyId) qs.set("party", String(params.partyId));
   if (params.projectId) qs.set("project", String(params.projectId));
   if (params.accountNo) qs.set("account", String(params.accountNo));
-  if (view === "bank" && bank) qs.set("bank", String(bank.id));
+  if (view === "bank") qs.set("bank", allBanks ? "all" : String(bank?.id ?? ""));
   const tab = (t: string, label: string) => (
     <Link
       href={`/reports?type=${t}&from=${params.from}&to=${params.to}`}
@@ -61,6 +61,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const showIds = propertyMode && view === "income";
   const docPartyHeader = showIds ? "Property ID" : partyName;
   const chosenProperty = params.projectId ? projects.find((p) => p.id === params.projectId) : undefined;
+  const showProperty = propertyMode || !!everything?.rows.some((r) => r.property);
+  const lead = 4 + (showProperty ? 1 : 0) + (allBanks ? 1 : 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -108,6 +110,18 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <td className="py-0.5 text-right">{fmt(everything.withdrawals)}</td>
                   </tr>
                 )}
+                {(Math.abs(everything.transfersIn) > 0.004 || Math.abs(everything.transfersOut) > 0.004) && (
+                  <>
+                    <tr>
+                      <td className="py-0.5 pr-6 text-neutral-700">+ Transfers in</td>
+                      <td className="py-0.5 text-right">{fmt(everything.transfersIn)}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-0.5 pr-6 text-neutral-700">− Transfers out</td>
+                      <td className="py-0.5 text-right">{fmt(everything.transfersOut)}</td>
+                    </tr>
+                  </>
+                )}
                 <tr className="border-t-2 border-primary">
                   <td className="py-1 pr-6 font-semibold">Closing balance</td>
                   <td className="py-1 text-right text-base font-semibold text-primary">{fmt(everything.closing)}</td>
@@ -122,7 +136,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         {tab("income", "Income")}
         {tab("expense", "Expenses")}
         {tab("bank", "Bank & cash statement")}
-        {tab("all", "All in one statement")}
         <span className="mx-2 text-neutral-300">|</span>
         <span className="text-xs text-neutral-500">{year}:</span>
         {[1, 2, 3, 4].map((n) => (
@@ -143,28 +156,30 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <Field label="To">
           <input type="date" name="to" defaultValue={params.to} className="input" />
         </Field>
-        {view === "all" ? (
-          <Field label={singular(labels.project)}>
-            <select name="project" defaultValue={params.projectId ?? ""} className="input">
-              <option value="">All</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.code} - {p.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        ) : view === "bank" ? (
-          <Field label="Account">
-            <select name="bank" defaultValue={bank?.id} className="input">
-              {banks.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                  {b.active ? "" : " (closed)"}
-                </option>
-              ))}
-            </select>
-          </Field>
+        {view === "bank" ? (
+          <>
+            <Field label="Account">
+              <select name="bank" defaultValue={allBanks ? "all" : bank?.id} className="input">
+                <option value="all">All accounts</option>
+                {banks.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                    {b.active ? "" : " (closed)"}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={singular(labels.project)}>
+              <select name="project" defaultValue={params.projectId ?? ""} className="input">
+                <option value="">All</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code} - {p.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </>
         ) : (
           <>
             <Field label={partyName}>
@@ -326,22 +341,29 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         </>
       )}
 
+      {view === "bank" && !everything && <p className="text-sm text-neutral-600">No bank account to report on.</p>}
       {everything && (
         <>
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-primary">
-              All money in and out{params.projectId ? ` · ${projects.find((p) => p.id === params.projectId)?.code ?? ""}` : ", every bank and cash box"}
+              {everything.account ? everything.account.name : "All bank accounts and cash boxes"}
+              {everything.account && <span className="ml-2 text-sm font-normal text-neutral-500">account {everything.account.account_no}</span>}
+              {chosenProperty && <span className="ml-2 text-sm font-normal text-neutral-500">· {chosenProperty.property_no ?? chosenProperty.code}</span>}
             </h2>
+            <a href={`/reports/export?${qs.toString()}&view=bank`} className="text-sm text-primary hover:underline print:hidden">
+              Export statement (CSV)
+            </a>
           </div>
           <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-            <table className="w-full min-w-[64rem] text-sm">
+            <table className="w-full min-w-[56rem] text-sm">
               <thead>
                 <tr className="border-b border-line bg-background text-left text-xs font-semibold uppercase tracking-wide text-neutral-600">
                   <th className="px-4 py-2">Date</th>
                   <th className="px-4 py-2">Description</th>
                   <th className="px-4 py-2">Linked to</th>
                   <th className="px-4 py-2">Client / supplier</th>
-                  <th className="px-4 py-2">{singular(labels.project)}</th>
+                  {showProperty && <th className="px-4 py-2">{singular(labels.project)}</th>}
+                  {allBanks && <th className="px-4 py-2">Account</th>}
                   <th className="px-4 py-2 text-right">In</th>
                   <th className="px-4 py-2 text-right">Out</th>
                   <th className="px-4 py-2 text-right">Balance</th>
@@ -349,7 +371,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               </thead>
               <tbody className="divide-y divide-line">
                 <tr className="text-neutral-600">
-                  <td className="px-4 py-1.5 italic" colSpan={7}>
+                  <td className="px-4 py-1.5 italic" colSpan={lead + 2}>
                     Brought forward
                   </td>
                   <td className="px-4 py-1.5 text-right">{fmt(everything.broughtForward)}</td>
@@ -360,7 +382,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <td className="px-4 py-1.5">{t.description}</td>
                     <td className="px-4 py-1.5 text-neutral-600">{t.link_label}</td>
                     <td className="px-4 py-1.5 text-neutral-600">{t.party}</td>
-                    <td className="whitespace-nowrap px-4 py-1.5 text-neutral-600">{t.property}</td>
+                    {showProperty && <td className="whitespace-nowrap px-4 py-1.5 text-neutral-600">{t.property}</td>}
+                    {allBanks && <td className="px-4 py-1.5 text-neutral-600">{t.bank}</td>}
                     <td className="whitespace-nowrap px-4 py-1.5 text-right text-debit">{t.inn > 0 ? fmt(t.inn) : ""}</td>
                     <td className="whitespace-nowrap px-4 py-1.5 text-right text-credit">{t.out > 0 ? fmt(t.out) : ""}</td>
                     <td className="whitespace-nowrap px-4 py-1.5 text-right font-medium">{fmt(t.balance)}</td>
@@ -368,7 +391,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 ))}
                 {everything.rows.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="px-4 py-6 text-center text-neutral-500">
+                    <td colSpan={lead + 3} className="px-4 py-6 text-center text-neutral-500">
                       No movements in this period.
                     </td>
                   </tr>
@@ -376,7 +399,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-primary font-semibold">
-                  <td className="px-4 py-2" colSpan={5}>
+                  <td className="px-4 py-2" colSpan={lead}>
                     Total
                   </td>
                   <td className="px-4 py-2 text-right">{fmt(everything.totalIn)}</td>
@@ -406,71 +429,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               )}
             </div>
           )}
-          <p className="text-xs text-neutral-500 print:hidden">Transfers between your own accounts are left out: they move money but do not add or take any away.</p>
-        </>
-      )}
-
-      {view === "bank" && !statement && <p className="text-sm text-neutral-600">No bank account to report on.</p>}
-      {statement && (
-        <>
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-primary">
-              {statement.account.name} <span className="text-sm font-normal text-neutral-500">account {statement.account.account_no}</span>
-            </h2>
-            <a href={`/reports/export?${qs.toString()}&view=bank`} className="text-sm text-primary hover:underline print:hidden">
-              Export statement (CSV)
-            </a>
-          </div>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <Stat label="Opening balance" value={fmt(statement.opening)} />
-            <Stat label="Money in" value={fmt(statement.totalIn)} />
-            <Stat label="Money out" value={fmt(statement.totalOut)} />
-            <Stat label="Closing balance" value={fmt(statement.closing)} />
-          </div>
-          <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-            <table className="w-full min-w-[56rem] table-fixed text-sm">
-              <colgroup>
-                <col style={{ width: "7rem" }} />
-                <col style={{ width: "30%" }} />
-                <col />
-                <col style={{ width: "8.5rem" }} />
-                <col style={{ width: "8.5rem" }} />
-                <col style={{ width: "9rem" }} />
-              </colgroup>
-              <thead>
-                <tr className="border-b border-line bg-background text-left text-xs font-semibold uppercase tracking-wide text-neutral-600">
-                  <th className="px-4 py-2">Date</th>
-                  <th className="px-4 py-2">Description</th>
-                  <th className="px-4 py-2">Linked to</th>
-                  <th className="px-4 py-2 text-right">In</th>
-                  <th className="px-4 py-2 text-right">Out</th>
-                  <th className="px-4 py-2 text-right">Balance</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {statement.rows.map((t) => (
-                  <tr key={t.id}>
-                    <td className="px-4 py-1.5">{formatDate(t.payment_date)}</td>
-                    <td className="px-4 py-1.5">{t.description}</td>
-                    <td className="px-4 py-1.5 text-neutral-600">
-                      {t.link_label}
-                      {t.employee_name ? ` · ${t.employee_name}` : ""}
-                    </td>
-                    <td className="px-4 py-1.5 text-right text-debit">{t.in_amount + t.in_vat > 0 ? fmt(t.in_amount + t.in_vat) : ""}</td>
-                    <td className="px-4 py-1.5 text-right text-credit">{t.out_amount + t.out_vat > 0 ? fmt(t.out_amount + t.out_vat) : ""}</td>
-                    <td className="px-4 py-1.5 text-right font-medium">{fmt(t.balance)}</td>
-                  </tr>
-                ))}
-                {statement.rows.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-6 text-center text-neutral-500">
-                      No movements in this period.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          {allBanks && (
+            <p className="text-xs text-neutral-500 print:hidden">Transfers between your own accounts are left out: they move money but do not add or take any away.</p>
+          )}
         </>
       )}
     </div>
