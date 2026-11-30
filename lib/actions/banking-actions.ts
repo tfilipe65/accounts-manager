@@ -105,6 +105,8 @@ export type BankTransactionRow = {
   sales_invoice_id: number | null;
   purchase_invoice_id: number | null;
   employee_id: number | null;
+  /** The property (owner) this movement belongs to, when there is one. */
+  property: string | null;
   reconciled: boolean;
   vat_perc: number | null;
   in_amount: number;
@@ -133,6 +135,7 @@ export async function listBankTransactions(bankAccountId: number, year?: number)
     sales_invoice_id: number | null;
     purchase_invoice_id: number | null;
     employee_id: number | null;
+    property: string | null;
     reconciled: boolean;
     vat_perc: string | null;
     in_amount: string;
@@ -144,7 +147,7 @@ export async function listBankTransactions(bankAccountId: number, year?: number)
             si.invoice_number AS sales_invoice_number,
             pi.invoice_number AS purchase_invoice_number,
             cu.name AS sales_party, su.name AS purchase_party,
-            bt.account_no, a.name AS account_name, e.name AS employee_name, bt.transfer_id, bt.reconciled,
+            bt.account_no, a.name AS account_name, e.name AS employee_name, bt.transfer_id, bt.reconciled, pj.code AS property,
             bt.vat_perc, bt.in_amount, bt.in_vat, bt.out_amount, bt.out_vat
      FROM bank_transactions bt
      LEFT JOIN sales_invoices si ON si.id = bt.sales_invoice_id
@@ -153,6 +156,8 @@ export async function listBankTransactions(bankAccountId: number, year?: number)
      LEFT JOIN suppliers su ON su.id = pi.supplier_id
      LEFT JOIN accounts a ON a.account_no = bt.account_no
      LEFT JOIN employees e ON e.id = bt.employee_id
+     LEFT JOIN bank_transaction_property bp ON bp.bank_transaction_id = bt.id
+     LEFT JOIN projects pj ON pj.id = bp.project_id
      WHERE bt.bank_account_id = $1 AND ($2::int IS NULL OR EXTRACT(YEAR FROM bt.payment_date) = $2::int)
      ORDER BY bt.payment_date, bt.id`,
     [bankAccountId, yearFilter]
@@ -177,6 +182,7 @@ export async function listBankTransactions(bankAccountId: number, year?: number)
     sales_invoice_id: r.sales_invoice_id,
     purchase_invoice_id: r.purchase_invoice_id,
     employee_id: r.employee_id,
+    property: r.property,
     reconciled: r.reconciled,
     vat_perc: r.vat_perc != null ? Number(r.vat_perc) : null,
     in_amount: Number(r.in_amount),
@@ -195,12 +201,40 @@ export type BankTransactionInput = {
   purchase_invoice_id: number | null;
   account_no: number | null;
   employee_id: number | null;
+  /** The property (owner) a direct entry belongs to. An invoice payment takes the property of its invoice. */
+  project_id?: number | null;
   vat_perc: number | null;
   in_amount: number;
   in_vat: number;
   out_amount: number;
   out_vat: number;
 };
+
+/**
+ * In a company that holds owners' money every movement must belong to one property: a direct entry names it, an invoice
+ * payment gets it from the invoice, which must therefore have exactly one property on all its lines.
+ */
+async function assertProperty(input: BankTransactionInput): Promise<void> {
+  const mode = await queryOne<{ p: boolean }>("SELECT property_required AS p FROM app_settings WHERE id = 1");
+  if (!mode?.p) return;
+  if (input.link_type === "account") {
+    if (!input.project_id) throw new Error("Choose the property this entry belongs to.");
+    return;
+  }
+  const invoice =
+    input.link_type === "sales"
+      ? { table: "sales_invoice_lines", col: "sales_invoice_id", id: input.sales_invoice_id }
+      : input.link_type === "purchase"
+        ? { table: "purchase_invoice_lines", col: "purchase_invoice_id", id: input.purchase_invoice_id }
+        : null;
+  if (!invoice || !invoice.id) return;
+  const r = await queryOne<{ lines: string; withp: string; props: string }>(
+    `SELECT COUNT(*) AS lines, COUNT(project_id) AS withp, COUNT(DISTINCT project_id) AS props FROM ${invoice.table} WHERE ${invoice.col} = $1`,
+    [invoice.id]
+  );
+  if (!r || Number(r.lines) !== Number(r.withp) || Number(r.props) !== 1)
+    throw new Error("That invoice does not have exactly one property on its lines. Open the invoice and give every line the property first, so the money lands on the right owner.");
+}
 
 function linkFields(input: BankTransactionInput) {
   return {
@@ -209,6 +243,8 @@ function linkFields(input: BankTransactionInput) {
     account_no: input.link_type === "account" ? input.account_no : null,
     // An employee only makes sense on a direct entry (wages, expense refunds).
     employee_id: input.link_type === "account" ? input.employee_id : null,
+    // the property is stored only on a direct entry; an invoice payment follows its invoice
+    project_id: input.link_type === "account" ? (input.project_id ?? null) : null,
   };
 }
 
@@ -222,11 +258,12 @@ function revalidateBanking() {
 export async function createBankTransaction(input: BankTransactionInput): Promise<void> {
   const session = await requireSession();
   await assertYearOpen(input.payment_date, session);
+  await assertProperty(input);
   const link = linkFields(input);
   await withOverdraftGuard([input.bank_account_id], (tx) => tx.query(
     `INSERT INTO bank_transactions
-      (bank_account_id, payment_date, description, sales_invoice_id, purchase_invoice_id, account_no, employee_id, vat_perc, in_amount, in_vat, out_amount, out_vat)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+      (bank_account_id, payment_date, description, sales_invoice_id, purchase_invoice_id, account_no, employee_id, vat_perc, in_amount, in_vat, out_amount, out_vat, project_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
     [
       input.bank_account_id,
       input.payment_date,
@@ -240,6 +277,7 @@ export async function createBankTransaction(input: BankTransactionInput): Promis
       input.in_vat,
       input.out_amount,
       input.out_vat,
+      link.project_id,
     ]
   ));
   revalidateBanking();
@@ -255,6 +293,7 @@ export async function getBankTransaction(id: number): Promise<(BankTransactionIn
     purchase_invoice_id: number | null;
     account_no: number | null;
     employee_id: number | null;
+    project_id: number | null;
     transfer_id: string | null;
     vat_perc: string | null;
     in_amount: string;
@@ -262,7 +301,7 @@ export async function getBankTransaction(id: number): Promise<(BankTransactionIn
     out_amount: string;
     out_vat: string;
   }>(
-    `SELECT bank_account_id, payment_date, description, sales_invoice_id, purchase_invoice_id, account_no, employee_id, transfer_id,
+    `SELECT bank_account_id, payment_date, description, sales_invoice_id, purchase_invoice_id, account_no, employee_id, project_id, transfer_id,
             vat_perc, in_amount, in_vat, out_amount, out_vat
      FROM bank_transactions WHERE id = $1`,
     [id]
@@ -285,6 +324,7 @@ export async function getBankTransaction(id: number): Promise<(BankTransactionIn
     purchase_invoice_id: r.purchase_invoice_id,
     account_no: r.account_no,
     employee_id: r.employee_id,
+    project_id: r.project_id,
     transfer_id: r.transfer_id,
     vat_perc: r.vat_perc != null ? Number(r.vat_perc) : null,
     in_amount: Number(r.in_amount),
@@ -304,11 +344,12 @@ export async function updateBankTransaction(id: number, input: BankTransactionIn
   if (existing?.split_id) throw new Error("This line is one part of a split transaction. Edit the split instead.");
   if (existing) await assertYearOpen(existing.payment_date, session);
   await assertYearOpen(input.payment_date, session);
+  await assertProperty(input);
   const link = linkFields(input);
   await withOverdraftGuard([existing?.bank_account_id, input.bank_account_id], (tx) => tx.query(
     `UPDATE bank_transactions SET
        bank_account_id=$2, payment_date=$3, description=$4, sales_invoice_id=$5, purchase_invoice_id=$6,
-       account_no=$7, employee_id=$8, vat_perc=$9, in_amount=$10, in_vat=$11, out_amount=$12, out_vat=$13
+       account_no=$7, employee_id=$8, vat_perc=$9, in_amount=$10, in_vat=$11, out_amount=$12, out_vat=$13, project_id=$14
      WHERE id=$1`,
     [
       id,
@@ -324,6 +365,7 @@ export async function updateBankTransaction(id: number, input: BankTransactionIn
       input.in_vat,
       input.out_amount,
       input.out_vat,
+      link.project_id,
     ]
   ));
   revalidateBanking();
@@ -435,8 +477,10 @@ export async function getSplitRows(splitId: string): Promise<{ bankAccountId: nu
  */
 export async function listOpenSalesInvoiceOptions(keepId?: number | null | (number | null)[]): Promise<InvoiceOption[]> {
   await requireSession();
-  const rows = await query<{ id: number; invoice_number: string; customer_name: string; doc_type: string; gross: string; paid: string }>(
-    `SELECT si.id, si.invoice_number, c.name AS customer_name, si.doc_type, COALESCE(lt.gross, 0) AS gross, COALESCE(pt.paid, 0) AS paid
+  const showProperty = !!(await queryOne<{ p: boolean }>("SELECT property_required AS p FROM app_settings WHERE id = 1"))?.p;
+  const rows = await query<{ id: number; invoice_number: string; customer_name: string; doc_type: string; gross: string; paid: string; props: string | null }>(
+    `SELECT si.id, si.invoice_number, c.name AS customer_name, si.doc_type, COALESCE(lt.gross, 0) AS gross, COALESCE(pt.paid, 0) AS paid,
+            (SELECT STRING_AGG(DISTINCT pr.code, ', ') FROM sales_invoice_lines l JOIN projects pr ON pr.id = l.project_id WHERE l.sales_invoice_id = si.id) AS props
      FROM sales_invoices si
      JOIN customers c ON c.id = si.customer_id
      LEFT JOIN (
@@ -454,7 +498,7 @@ export async function listOpenSalesInvoiceOptions(keepId?: number | null | (numb
   );
   return rows.map((r) => ({
     id: r.id,
-    label: owedLabel(`${r.invoice_number} — ${r.customer_name}`, Number(r.gross), Number(r.paid)),
+    label: owedLabel(`${r.invoice_number} — ${r.customer_name}${showProperty ? ` · ${r.props ?? "NO PROPERTY"}` : ""}`, Number(r.gross), Number(r.paid)),
     text: paymentText("sales", r.doc_type === "Credit Note", r.invoice_number, r.customer_name),
   }));
 }
@@ -462,8 +506,10 @@ export async function listOpenSalesInvoiceOptions(keepId?: number | null | (numb
 /** Purchase invoices that can still be paid: not fully paid yet. The label shows what is still owed. */
 export async function listOpenPurchaseInvoiceOptions(keepId?: number | null | (number | null)[]): Promise<InvoiceOption[]> {
   await requireSession();
-  const rows = await query<{ id: number; invoice_number: string; supplier_name: string; doc_type: string; gross: string; paid: string }>(
-    `SELECT pi.id, pi.invoice_number, s.name AS supplier_name, pi.doc_type, COALESCE(lt.gross, 0) AS gross, COALESCE(pt.paid, 0) AS paid
+  const showProperty = !!(await queryOne<{ p: boolean }>("SELECT property_required AS p FROM app_settings WHERE id = 1"))?.p;
+  const rows = await query<{ id: number; invoice_number: string; supplier_name: string; doc_type: string; gross: string; paid: string; props: string | null }>(
+    `SELECT pi.id, pi.invoice_number, s.name AS supplier_name, pi.doc_type, COALESCE(lt.gross, 0) AS gross, COALESCE(pt.paid, 0) AS paid,
+            (SELECT STRING_AGG(DISTINCT pr.code, ', ') FROM purchase_invoice_lines l JOIN projects pr ON pr.id = l.project_id WHERE l.purchase_invoice_id = pi.id) AS props
      FROM purchase_invoices pi
      JOIN suppliers s ON s.id = pi.supplier_id
      LEFT JOIN (
@@ -479,7 +525,7 @@ export async function listOpenPurchaseInvoiceOptions(keepId?: number | null | (n
   );
   return rows.map((r) => ({
     id: r.id,
-    label: owedLabel(`${r.invoice_number} — ${r.supplier_name}`, Number(r.gross), Number(r.paid)),
+    label: owedLabel(`${r.invoice_number} — ${r.supplier_name}${showProperty ? ` · ${r.props ?? "NO PROPERTY"}` : ""}`, Number(r.gross), Number(r.paid)),
     text: paymentText("purchase", r.doc_type === "Credit Note", r.invoice_number, r.supplier_name),
   }));
 }

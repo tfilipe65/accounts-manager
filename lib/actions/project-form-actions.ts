@@ -16,6 +16,8 @@ function toInput(fd: FormData): ProjectInput {
     end_date: str(fd, "end_date"),
     status: str(fd, "status"),
     free_code_1: str(fd, "free_code_1"),
+    owner_customer_id: str(fd, "owner_customer_id") ? Number(str(fd, "owner_customer_id")) : null,
+    minimum_balance: str(fd, "minimum_balance") != null && Number.isFinite(Number(str(fd, "minimum_balance"))) ? Number(str(fd, "minimum_balance")) : null,
   };
 }
 

@@ -10,10 +10,12 @@ import { getEffectiveReportingYear } from "@/lib/reporting-year";
 import { getClosedThroughYear } from "@/lib/year-close";
 import ReportingYearSelector from "@/components/ReportingYearSelector";
 import NavMenu from "@/components/NavMenu";
+import { isPropertyMode } from "@/lib/actions/property-actions";
 
 export default async function Nav({ user, company, allowed, labels }: { user: SessionUser; company?: Company; allowed: string[] | null; labels: Labels }) {
   // Menu groups as in the Excel main menu. Settings (admin only) belongs to the Admin group, first.
-  const visible = SECTIONS.filter((s) => (!allowed || allowed.includes(s.key)) && (!s.adminOnly || user.role === "ADMIN")).map((s) => ({
+  const propertyMode = await isPropertyMode();
+  const visible = SECTIONS.filter((s) => (!allowed || allowed.includes(s.key)) && (!s.adminOnly || user.role === "ADMIN") && (s.key !== "owners" || propertyMode)).map((s) => ({
     href: s.href,
     group: s.group,
     label: s.key === "customers" ? labels.client : s.key === "projects" ? labels.project : taxify(s.label, labels.tax),

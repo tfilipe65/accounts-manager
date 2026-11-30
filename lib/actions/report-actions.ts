@@ -239,6 +239,7 @@ export async function getBankStatement(bankAccountId: number, from: string, to: 
       sales_invoice_id: null,
       purchase_invoice_id: null,
       employee_id: null,
+      property: null,
       reconciled: r.reconciled,
       vat_perc: null,
       in_amount: Number(r.in_amount),

@@ -92,6 +92,15 @@ export default function SettingsForm({ initial, accounts }: { initial: AppSettin
             How far below zero the main current account (the first bank account) may go. 0 means none. Every other bank account and the petty cash can never go below zero.
           </span>
         </Field>
+        <Field label="Owners' money">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="property_required" defaultChecked={initial.property_required} />
+            Every bank entry and invoice line must name a property
+          </label>
+          <span className="text-xs text-neutral-500">
+            For a company that holds money for property owners. Each owner&apos;s balance is then worked out from the property on every movement, and the Owners&apos; Accounts pages appear.
+          </span>
+        </Field>
         <Field label={tx("VAT Rate 1")}>
           <input type="number" step="any" name="vat_rate_1" defaultValue={initial.vat_rate_1} className="input" />
         </Field>

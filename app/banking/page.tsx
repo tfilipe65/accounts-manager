@@ -22,6 +22,8 @@ import { getEffectiveReportingYear } from "@/lib/reporting-year";
 import { getClosedThroughYear } from "@/lib/year-close";
 import { formatDate, formatMoney as fmt } from "@/lib/formatters";
 import BankingEntryForm from "@/components/BankingEntryForm";
+import { listProjectOptions } from "@/lib/actions/reference-actions";
+import { isPropertyMode } from "@/lib/actions/property-actions";
 import BankAccountsPanel from "@/components/BankAccountsPanel";
 import { TransferForm, ReconcilePanel, ReconcileToggle } from "@/components/BankTools";
 
@@ -51,7 +53,7 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const [transactions, accounts, salesInvoices, purchaseInvoices, closedThroughYear, employees, reconciliation, allAccountOptions, unlinked] = await Promise.all([
+  const [transactions, accounts, salesInvoices, purchaseInvoices, closedThroughYear, employees, reconciliation, allAccountOptions, unlinked, projects, propertyMode] = await Promise.all([
     listBankTransactions(active.id, showAll ? undefined : year),
     listAccountOptions(),
     listOpenSalesInvoiceOptions(),
@@ -61,6 +63,8 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
     getReconciliationFigures(active.id),
     isAdmin ? listAllAccountOptions() : Promise.resolve([]),
     isAdmin ? listUnlinkedCashAccounts() : Promise.resolve([]),
+    listProjectOptions(),
+    isPropertyMode(),
   ]);
 
   // When the transaction list is filtered to just this year, the running balance cannot start from
@@ -159,6 +163,8 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
         salesInvoices={salesInvoices}
         purchaseInvoices={purchaseInvoices}
         employees={employees}
+        projects={projects}
+        propertyRequired={propertyMode}
         closedThroughYear={closedThroughYear}
         split={splitProps}
         payVatAccount={payVatAccount}
@@ -251,6 +257,7 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
                   <td className="px-4 py-2">{t.description}</td>
                   <td className="px-4 py-2 text-neutral-600">
                     {t.link_label}
+                    {t.property && <span className="ml-1 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">{t.property}</span>}
                     {t.employee_name && <span className="ml-1 rounded bg-background px-1.5 py-0.5 text-xs">{t.employee_name}</span>}
                   </td>
                   <td className="px-4 py-2 text-right text-debit">{t.in_amount + t.in_vat > 0 ? fmt(t.in_amount + t.in_vat) : ""}</td>

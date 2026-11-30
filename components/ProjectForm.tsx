@@ -7,7 +7,18 @@ const STATUSES = ["In Progress", "Job Delaid", "On Hold", "Restarted", "Complete
 
 type FormState = { error?: string } | undefined;
 
-export default function ProjectForm({ action, initial }: { action: (prev: FormState, fd: FormData) => Promise<FormState>; initial?: Project }) {
+export default function ProjectForm({
+  action,
+  initial,
+  owners = [],
+  ownerMode = false,
+}: {
+  action: (prev: FormState, fd: FormData) => Promise<FormState>;
+  initial?: Project;
+  /** The clients that can own this property (only offered in a company that holds owners' money). */
+  owners?: { id: number; name: string }[];
+  ownerMode?: boolean;
+}) {
   const [state, formAction, pending] = useActionState(action, undefined);
 
   return (
@@ -38,6 +49,23 @@ export default function ProjectForm({ action, initial }: { action: (prev: FormSt
         <Field label="Free Code 1">
           <input name="free_code_1" defaultValue={initial?.free_code_1 ?? ""} className="input" />
         </Field>
+        {ownerMode && (
+          <>
+            <Field label="Owner">
+              <select name="owner_customer_id" defaultValue={initial?.owner_customer_id ?? ""} className="input">
+                <option value="">&mdash;</option>
+                {owners.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Minimum balance (€)">
+              <input type="number" step="any" min="0" name="minimum_balance" defaultValue={initial?.minimum_balance ?? ""} className="input" />
+            </Field>
+          </>
+        )}
       </div>
 
       {state?.error && <p className="text-sm text-red-700">{state.error}</p>}

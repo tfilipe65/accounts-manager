@@ -7,7 +7,8 @@ import {
   listOpenPurchaseInvoiceOptions,
 } from "@/lib/actions/banking-actions";
 import { updateBankTransactionFormAction } from "@/lib/actions/banking-form-actions";
-import { listAccountOptions } from "@/lib/actions/reference-actions";
+import { listAccountOptions, listProjectOptions } from "@/lib/actions/reference-actions";
+import { isPropertyMode } from "@/lib/actions/property-actions";
 import { listEmployeeOptions } from "@/lib/actions/employee-actions";
 import { getClosedThroughYear } from "@/lib/year-close";
 import BankingEntryForm from "@/components/BankingEntryForm";
@@ -16,7 +17,7 @@ export default async function EditBankTransactionPage({ params, searchParams }: 
   const returnTo = safeReturn((await searchParams).next);
   const { id } = await params;
   const txId = Number(id);
-  const [txn, bankAccounts, accounts, salesInvoices, purchaseInvoices, closedThroughYear, employees] = await Promise.all([
+  const [txn, bankAccounts, accounts, salesInvoices, purchaseInvoices, closedThroughYear, employees, projects, propertyMode] = await Promise.all([
     getBankTransaction(txId),
     listBankAccounts(undefined, true),
     listAccountOptions(),
@@ -24,6 +25,8 @@ export default async function EditBankTransactionPage({ params, searchParams }: 
     getBankTransaction(txId).then((t) => listOpenPurchaseInvoiceOptions(t?.purchase_invoice_id)),
     getClosedThroughYear(),
     listEmployeeOptions(),
+    listProjectOptions(),
+    isPropertyMode(),
   ]);
   if (!txn) notFound();
   const bankAccount = bankAccounts.find((b) => b.id === txn.bank_account_id);
@@ -48,6 +51,8 @@ export default async function EditBankTransactionPage({ params, searchParams }: 
         salesInvoices={salesInvoices}
         purchaseInvoices={purchaseInvoices}
         employees={employees}
+        projects={projects}
+        propertyRequired={propertyMode}
         initial={txn}
         submitLabel="Save"
         action={updateBankTransactionFormAction.bind(null, txId, bankAccount?.key ?? "", returnTo)}

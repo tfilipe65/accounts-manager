@@ -53,3 +53,13 @@ export async function assertLineAccounts(client: Queryable, kind: LineKind, acco
       : `A purchase line must go to a cost account (or a fixed asset). Not allowed: ${bad}.`
   );
 }
+
+/**
+ * A company that holds owners' money (Settings > "Every bank entry and invoice line must name a property") needs a
+ * property on every invoice line, so each payment lands on the right owner's account.
+ */
+export async function assertLinesHaveProperty(client: Queryable, lines: { project_id: number | null }[]): Promise<void> {
+  const on = (await client.query<{ p: boolean }>("SELECT property_required AS p FROM app_settings WHERE id = 1")).rows[0]?.p;
+  if (!on) return;
+  if (lines.some((l) => !l.project_id)) throw new Error("Every line needs a property: it decides which owner's account the money belongs to.");
+}

@@ -24,6 +24,8 @@ export default function BankingEntryForm({
   salesInvoices,
   purchaseInvoices,
   employees = [],
+  projects = [],
+  propertyRequired = false,
   action = createBankTransactionFormAction,
   initial,
   submitLabel = "Add entry",
@@ -41,6 +43,10 @@ export default function BankingEntryForm({
   salesInvoices: InvoiceOption[];
   purchaseInvoices: InvoiceOption[];
   employees?: { id: number; name: string }[];
+  /** The properties (owners' accounts) a direct entry can belong to. */
+  projects?: { id: number; code: string; name: string }[];
+  /** Owners' money: a direct entry must name its property, and a split is not offered. */
+  propertyRequired?: boolean;
   action?: (prev: FormState, fd: FormData) => Promise<FormState>;
   initial?: BankTransactionInput;
   submitLabel?: string;
@@ -145,7 +151,8 @@ export default function BankingEntryForm({
     if (!text) return;
     const wasAuto = !description.trim() || [...salesInvoices, ...purchaseInvoices].some((i) => i.text === description) || description === autoDescription.current;
     if (!wasAuto) return;
-    autoDescription.current = text;
+    // the invoice wording does not follow the date, so it is not the "Pay IVA" wording that a changed date rewrites
+    autoDescription.current = "";
     setDescription(text);
   };
 
@@ -275,8 +282,18 @@ export default function BankingEntryForm({
           </div>
 
           {linkType === "account" && (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[22rem_18rem]">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[22rem_18rem_18rem]">
               <AccountSelect accounts={accounts} name="account_no" value={accountNo} onChange={setAccountNo} required placeholder="Type to find an account" />
+              {(propertyRequired || projects.length > 0) && (
+                <select name="project_id" className="input" defaultValue={initial?.project_id ?? ""} required={propertyRequired}>
+                  <option value="">{propertyRequired ? "Which property? (required)" : "Property (optional)"}</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} · {p.name}
+                    </option>
+                  ))}
+                </select>
+              )}
               {employees.length > 0 && (
                 <select name="employee_id" className="input" defaultValue={initial?.employee_id ?? ""}>
                   <option value="">Pay employees</option>
@@ -365,7 +382,7 @@ export default function BankingEntryForm({
             {tx("Pay IVA")}
           </button>
         )}
-        {split && !initialSplit && (
+        {split && !initialSplit && !propertyRequired && (
           <>
             <span className="text-sm text-neutral-400">or</span>
             <button

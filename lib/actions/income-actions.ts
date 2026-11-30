@@ -13,7 +13,7 @@ import { query, queryOne, withTransaction } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
 import { assertYearOpen } from "@/lib/year-close";
 import type { Queryable } from "@/lib/db";
-import { assertLineAccounts } from "@/lib/account-rules";
+import { assertLineAccounts, assertLinesHaveProperty } from "@/lib/account-rules";
 import { owedLabel } from "@/lib/invoice-labels";
 
 export type SalesInvoiceLineInput = {
@@ -221,6 +221,7 @@ export async function createSalesInvoice(input: SalesInvoiceInput): Promise<numb
     );
     const newId = header.rows[0].id;
     await assertLineAccounts(client, "income", input.lines.map((l) => l.account_no));
+    await assertLinesHaveProperty(client, input.lines);
     await insertLines(client, newId, input.lines);
     await assertCreditFits(client, newId, input);
     return newId;
@@ -243,6 +244,7 @@ export async function updateSalesInvoice(id: number, input: SalesInvoiceInput): 
     );
     const carried = (await client.query<{ account_no: number }>("SELECT account_no FROM sales_invoice_lines WHERE sales_invoice_id = $1", [id])).rows.map((r) => r.account_no);
     await assertLineAccounts(client, "income", input.lines.map((l) => l.account_no), carried);
+    await assertLinesHaveProperty(client, input.lines);
     await client.query("DELETE FROM sales_invoice_lines WHERE sales_invoice_id = $1", [id]);
     await insertLines(client, id, input.lines);
     await assertCreditFits(client, id, input);

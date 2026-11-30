@@ -23,6 +23,7 @@ function toInput(fd: FormData): BankTransactionInput {
     purchase_invoice_id: fd.get("purchase_invoice_id") ? Number(fd.get("purchase_invoice_id")) : null,
     account_no: fd.get("account_no") ? Number(fd.get("account_no")) : null,
     employee_id: fd.get("employee_id") ? Number(fd.get("employee_id")) : null,
+    project_id: fd.get("project_id") ? Number(fd.get("project_id")) : null,
     vat_perc: fd.get("vat_perc") ? Number(fd.get("vat_perc")) : null,
     in_amount: Number(fd.get("in_amount") || 0),
     in_vat: Number(fd.get("in_vat") || 0),

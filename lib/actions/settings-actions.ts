@@ -38,6 +38,8 @@ export type AppSettings = {
   overdraft_limit: number;
   /** What the sales tax is called on screen. */
   tax_label: "IVA" | "VAT";
+  /** Owners' money: every bank entry and every invoice line must name a property. */
+  property_required: boolean;
 };
 
 export async function getAppSettings(): Promise<AppSettings> {
@@ -45,7 +47,7 @@ export async function getAppSettings(): Promise<AppSettings> {
   const row = await queryOne<AppSettings>(`
     SELECT company_name, vat_number, address, zip, city, country, bank_name, iban, bic, telephone, email, website,
            currency, date_format, fiscal_year_start_month, reporting_year, payment_term_days,
-           vat_rate_1, vat_rate_2, vat_rate_3, vat_rate_4, client_label, project_label, account_no_interest_expense, vat_return_period, overdraft_limit, tax_label
+           vat_rate_1, vat_rate_2, vat_rate_3, vat_rate_4, client_label, project_label, account_no_interest_expense, vat_return_period, overdraft_limit, tax_label, property_required
     FROM app_settings WHERE id = 1
   `);
   if (!row) throw new Error("Settings row missing.");
@@ -61,6 +63,7 @@ export async function getAppSettings(): Promise<AppSettings> {
     account_no_interest_expense: row.account_no_interest_expense != null ? Number(row.account_no_interest_expense) : null,
     overdraft_limit: Number(row.overdraft_limit ?? 0),
     tax_label: row.tax_label === "VAT" ? "VAT" : "IVA",
+    property_required: !!row.property_required,
   };
 }
 
@@ -73,7 +76,7 @@ export async function updateAppSettings(input: AppSettings): Promise<void> {
        fiscal_year_start_month = $11, reporting_year = $12,
        vat_rate_1 = $13, vat_rate_2 = $14, vat_rate_3 = $15, vat_rate_4 = $16,
        address = $17, zip = $18, city = $19, country = $20,
-       payment_term_days = $21, client_label = $22, project_label = $23, account_no_interest_expense = $24, vat_return_period = $25, overdraft_limit = $26, tax_label = $27
+       payment_term_days = $21, client_label = $22, project_label = $23, account_no_interest_expense = $24, vat_return_period = $25, overdraft_limit = $26, tax_label = $27, property_required = $28
      WHERE id = 1`,
     [
       input.company_name,
@@ -103,6 +106,7 @@ export async function updateAppSettings(input: AppSettings): Promise<void> {
       input.vat_return_period === "monthly" ? "monthly" : "quarterly",
       Math.max(0, Number(input.overdraft_limit) || 0),
       input.tax_label === "VAT" ? "VAT" : "IVA",
+      !!input.property_required,
     ]
   );
   await writeAudit(admin, "settings.update");

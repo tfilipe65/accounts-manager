@@ -33,6 +33,8 @@ export const SECTIONS: { key: string; href: string; label: string; group: MenuGr
   { key: "balance-sheet", href: "/balance-sheet", label: "Balance Sheet", group: "Data analysis" },
   { key: "ageing", href: "/ageing", label: "Ageing", group: "Data analysis" },
   { key: "project-report", href: "/project-report", label: "Project Report", group: "Data analysis" },
+  // only in a company that holds owners' money (Settings > every entry must name a property)
+  { key: "owners", href: "/owners", label: "Owners' Accounts", group: "Data analysis" },
   { key: "top10", href: "/top10", label: "Top 10s", group: "Data analysis" },
   // Reports
   { key: "vat-report", href: "/vat-report", label: "IVA Report", group: "Reports" },
