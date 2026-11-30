@@ -12,7 +12,7 @@ import AccountSelect from "@/components/AccountSelect";
 import SplitParts, { blankRow, num, presetRows, type Presets, type SplitRow } from "@/components/SplitParts";
 import { useTx } from "@/components/TaxLabel";
 
-type InvoiceOption = { id: number; label: string };
+import type { InvoiceOption } from "@/lib/invoice-labels";
 type LinkType = "sales" | "purchase" | "account" | "none";
 type FormState = { error?: string; success?: boolean } | undefined;
 
@@ -137,6 +137,16 @@ export default function BankingEntryForm({
     setDescription(text);
     setInAmt("");
     setTimeout(() => (formRef.current?.elements.namedItem("out_amount") as HTMLInputElement | null)?.focus(), 0);
+  };
+
+  /** Choosing an invoice fills in the description ("Pagamento de fatura …" / "Recebimento de fatura …") unless the person has typed their own. */
+  const pickInvoice = (list: InvoiceOption[], id: string) => {
+    const text = list.find((i) => String(i.id) === id)?.text;
+    if (!text) return;
+    const wasAuto = !description.trim() || [...salesInvoices, ...purchaseInvoices].some((i) => i.text === description) || description === autoDescription.current;
+    if (!wasAuto) return;
+    autoDescription.current = text;
+    setDescription(text);
   };
 
   const loadPreset = (kind: "loan" | "state") => {
@@ -280,7 +290,7 @@ export default function BankingEntryForm({
             </div>
           )}
           {linkType === "sales" && (
-            <select name="sales_invoice_id" className="input max-w-2xl" defaultValue={initial?.sales_invoice_id ?? ""}>
+            <select name="sales_invoice_id" className="input max-w-2xl" defaultValue={initial?.sales_invoice_id ?? ""} onChange={(e) => pickInvoice(salesInvoices, e.target.value)}>
               <option value="" disabled>
                 Select sales invoice
               </option>
@@ -292,7 +302,7 @@ export default function BankingEntryForm({
             </select>
           )}
           {linkType === "purchase" && (
-            <select name="purchase_invoice_id" className="input max-w-2xl" defaultValue={initial?.purchase_invoice_id ?? ""}>
+            <select name="purchase_invoice_id" className="input max-w-2xl" defaultValue={initial?.purchase_invoice_id ?? ""} onChange={(e) => pickInvoice(purchaseInvoices, e.target.value)}>
               <option value="" disabled>
                 Select purchase invoice
               </option>

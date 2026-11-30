@@ -16,7 +16,7 @@ import { requireSession } from "@/lib/auth";
 import { assertYearOpen } from "@/lib/year-close";
 import { requireAccountByRole } from "@/lib/roles";
 import { withOverdraftGuard } from "@/lib/overdraft";
-import { owedLabel } from "@/lib/invoice-labels";
+import { owedLabel, paymentText, type InvoiceOption } from "@/lib/invoice-labels";
 
 export type BankAccountSummary = {
   id: number;
@@ -433,10 +433,10 @@ export async function getSplitRows(splitId: string): Promise<{ bankAccountId: nu
  * refunded to the client (enter the refund as money out). The label shows what is still owed. `keepId` is the invoice an entry being edited is already linked to
  * -- it stays in the list even when that payment has settled it.
  */
-export async function listOpenSalesInvoiceOptions(keepId?: number | null | (number | null)[]): Promise<{ id: number; label: string }[]> {
+export async function listOpenSalesInvoiceOptions(keepId?: number | null | (number | null)[]): Promise<InvoiceOption[]> {
   await requireSession();
-  const rows = await query<{ id: number; invoice_number: string; customer_name: string; gross: string; paid: string }>(
-    `SELECT si.id, si.invoice_number, c.name AS customer_name, COALESCE(lt.gross, 0) AS gross, COALESCE(pt.paid, 0) AS paid
+  const rows = await query<{ id: number; invoice_number: string; customer_name: string; doc_type: string; gross: string; paid: string }>(
+    `SELECT si.id, si.invoice_number, c.name AS customer_name, si.doc_type, COALESCE(lt.gross, 0) AS gross, COALESCE(pt.paid, 0) AS paid
      FROM sales_invoices si
      JOIN customers c ON c.id = si.customer_id
      LEFT JOIN (
@@ -452,14 +452,18 @@ export async function listOpenSalesInvoiceOptions(keepId?: number | null | (numb
      ORDER BY si.date DESC, si.invoice_number DESC`,
     [keepList(keepId)]
   );
-  return rows.map((r) => ({ id: r.id, label: owedLabel(`${r.invoice_number} — ${r.customer_name}`, Number(r.gross), Number(r.paid)) }));
+  return rows.map((r) => ({
+    id: r.id,
+    label: owedLabel(`${r.invoice_number} — ${r.customer_name}`, Number(r.gross), Number(r.paid)),
+    text: paymentText("sales", r.doc_type === "Credit Note", r.invoice_number, r.customer_name),
+  }));
 }
 
 /** Purchase invoices that can still be paid: not fully paid yet. The label shows what is still owed. */
-export async function listOpenPurchaseInvoiceOptions(keepId?: number | null | (number | null)[]): Promise<{ id: number; label: string }[]> {
+export async function listOpenPurchaseInvoiceOptions(keepId?: number | null | (number | null)[]): Promise<InvoiceOption[]> {
   await requireSession();
-  const rows = await query<{ id: number; invoice_number: string; supplier_name: string; gross: string; paid: string }>(
-    `SELECT pi.id, pi.invoice_number, s.name AS supplier_name, COALESCE(lt.gross, 0) AS gross, COALESCE(pt.paid, 0) AS paid
+  const rows = await query<{ id: number; invoice_number: string; supplier_name: string; doc_type: string; gross: string; paid: string }>(
+    `SELECT pi.id, pi.invoice_number, s.name AS supplier_name, pi.doc_type, COALESCE(lt.gross, 0) AS gross, COALESCE(pt.paid, 0) AS paid
      FROM purchase_invoices pi
      JOIN suppliers s ON s.id = pi.supplier_id
      LEFT JOIN (
@@ -473,7 +477,11 @@ export async function listOpenPurchaseInvoiceOptions(keepId?: number | null | (n
      ORDER BY pi.date DESC, pi.invoice_number DESC`,
     [keepList(keepId)]
   );
-  return rows.map((r) => ({ id: r.id, label: owedLabel(`${r.invoice_number} — ${r.supplier_name}`, Number(r.gross), Number(r.paid)) }));
+  return rows.map((r) => ({
+    id: r.id,
+    label: owedLabel(`${r.invoice_number} — ${r.supplier_name}`, Number(r.gross), Number(r.paid)),
+    text: paymentText("purchase", r.doc_type === "Credit Note", r.invoice_number, r.supplier_name),
+  }));
 }
 
 export type ReconciliationFigures = { bookBalance: number; reconciledBalance: number; unreconciledCount: number };

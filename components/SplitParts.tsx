@@ -8,7 +8,7 @@ import AccountSelect from "@/components/AccountSelect";
 import type { AccountOption } from "@/lib/actions/reference-actions";
 import { formatMoney as fmt } from "@/lib/formatters";
 
-export type InvoiceOption = { id: number; label: string };
+import type { InvoiceOption } from "@/lib/invoice-labels";
 export type Presets = {
   loanPrincipal: number | null;
   interestExpense: number | null;
@@ -91,6 +91,12 @@ export default function SplitParts({
   const remaining = Math.round((total - placed) * 100) / 100;
   const balanced = total > 0 && Math.abs(remaining) < 0.005;
   const update = (key: number, patch: Partial<SplitRow>) => setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  // choosing an invoice starts the note with its payment wording, unless the person has already written their own
+  const noteFor = (r: SplitRow, list: InvoiceOption[], id: string): Partial<SplitRow> => {
+    const text = list.find((i) => String(i.id) === id)?.text;
+    const wasAuto = !r.description.trim() || [...salesInvoices, ...purchaseInvoices].some((i) => i.text === r.description);
+    return text && wasAuto ? { description: text } : {};
+  };
 
   return (
     <div className="flex flex-col gap-3 text-sm">
@@ -143,7 +149,7 @@ export default function SplitParts({
                   )}
                   {r.kind === "none" && <span className="block py-2 text-xs text-red-700">Choose an account or an invoice: a part linked to nothing leaves the books out of balance.</span>}
                   {r.kind === "sales" && (
-                    <select value={r.sales_invoice_id} onChange={(e) => update(r.key, { sales_invoice_id: e.target.value })} className="input">
+                    <select value={r.sales_invoice_id} onChange={(e) => update(r.key, { sales_invoice_id: e.target.value, ...noteFor(r, salesInvoices, e.target.value) })} className="input">
                       <option value="">Select sales invoice</option>
                       {salesInvoices.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -153,7 +159,7 @@ export default function SplitParts({
                     </select>
                   )}
                   {r.kind === "purchase" && (
-                    <select value={r.purchase_invoice_id} onChange={(e) => update(r.key, { purchase_invoice_id: e.target.value })} className="input">
+                    <select value={r.purchase_invoice_id} onChange={(e) => update(r.key, { purchase_invoice_id: e.target.value, ...noteFor(r, purchaseInvoices, e.target.value) })} className="input">
                       <option value="">Select purchase invoice</option>
                       {purchaseInvoices.map((p) => (
                         <option key={p.id} value={p.id}>
