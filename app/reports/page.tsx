@@ -62,7 +62,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const docPartyHeader = showIds ? "Property ID" : partyName;
   const chosenProperty = params.projectId ? projects.find((p) => p.id === params.projectId) : undefined;
   const showProperty = propertyMode || !!everything?.rows.some((r) => r.property);
-  const lead = 4 + (showProperty ? 1 : 0) + (allBanks ? 1 : 0);
+  // Property and Account are for your own use on screen: they are left off the printed report
+  const hiddenCols = (showProperty ? 1 : 0) + (allBanks ? 1 : 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -362,8 +363,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   <th className="px-4 py-2">Description</th>
                   <th className="px-4 py-2">Linked to</th>
                   <th className="px-4 py-2">Client / supplier</th>
-                  {showProperty && <th className="px-4 py-2">{singular(labels.project)}</th>}
-                  {allBanks && <th className="px-4 py-2">Account</th>}
+                  {showProperty && <th className="px-4 py-2 print:hidden">{singular(labels.project)}</th>}
+                  {allBanks && <th className="px-4 py-2 print:hidden">Account</th>}
                   <th className="px-4 py-2 text-right">In</th>
                   <th className="px-4 py-2 text-right">Out</th>
                   <th className="px-4 py-2 text-right">Balance</th>
@@ -371,9 +372,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               </thead>
               <tbody className="divide-y divide-line">
                 <tr className="text-neutral-600">
-                  <td className="px-4 py-1.5 italic" colSpan={lead + 2}>
+                  <td className="px-4 py-1.5 italic" colSpan={4}>
                     Brought forward
                   </td>
+                  {hiddenCols > 0 && <td className="print:hidden" colSpan={hiddenCols} />}
+                  <td colSpan={2} />
                   <td className="px-4 py-1.5 text-right">{fmt(everything.broughtForward)}</td>
                 </tr>
                 {everything.rows.map((t) => (
@@ -382,8 +385,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <td className="px-4 py-1.5">{t.description}</td>
                     <td className="px-4 py-1.5 text-neutral-600">{t.link_label}</td>
                     <td className="px-4 py-1.5 text-neutral-600">{t.party}</td>
-                    {showProperty && <td className="whitespace-nowrap px-4 py-1.5 text-neutral-600">{t.property}</td>}
-                    {allBanks && <td className="px-4 py-1.5 text-neutral-600">{t.bank}</td>}
+                    {showProperty && <td className="whitespace-nowrap px-4 py-1.5 text-neutral-600 print:hidden">{t.property}</td>}
+                    {allBanks && <td className="px-4 py-1.5 text-neutral-600 print:hidden">{t.bank}</td>}
                     <td className="whitespace-nowrap px-4 py-1.5 text-right text-debit">{t.inn > 0 ? fmt(t.inn) : ""}</td>
                     <td className="whitespace-nowrap px-4 py-1.5 text-right text-credit">{t.out > 0 ? fmt(t.out) : ""}</td>
                     <td className="whitespace-nowrap px-4 py-1.5 text-right font-medium">{fmt(t.balance)}</td>
@@ -391,17 +394,19 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 ))}
                 {everything.rows.length === 0 && (
                   <tr>
-                    <td colSpan={lead + 3} className="px-4 py-6 text-center text-neutral-500">
+                    <td colSpan={7} className="px-4 py-6 text-center text-neutral-500">
                       No movements in this period.
                     </td>
+                    {hiddenCols > 0 && <td className="print:hidden" colSpan={hiddenCols} />}
                   </tr>
                 )}
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-primary font-semibold">
-                  <td className="px-4 py-2" colSpan={lead}>
+                  <td className="px-4 py-2" colSpan={4}>
                     Total
                   </td>
+                  {hiddenCols > 0 && <td className="print:hidden" colSpan={hiddenCols} />}
                   <td className="px-4 py-2 text-right">{fmt(everything.totalIn)}</td>
                   <td className="px-4 py-2 text-right">{fmt(everything.totalOut)}</td>
                   <td className="px-4 py-2 text-right">{fmt(everything.closing)}</td>
@@ -419,7 +424,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               </p>
               {everything.topUp.needed > 0 && (everything.topUp.pay.iban || everything.topUp.pay.bank) && (
                 <div className="mt-3 text-neutral-700">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500">To top up, please pay to</div>
                   {everything.topUp.pay.bank && <div>Bank: {everything.topUp.pay.bank}</div>}
                   {everything.topUp.pay.company && <div>Name: {everything.topUp.pay.company}</div>}
                   {everything.topUp.pay.iban && <div>IBAN: {everything.topUp.pay.iban}</div>}

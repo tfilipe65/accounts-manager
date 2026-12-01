@@ -124,7 +124,6 @@ export default async function OwnerStatementPage({ params, searchParams }: { par
           )}
           {(s.pay.iban || s.pay.bank) && (
             <div className="mt-3 text-neutral-700">
-              <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500">To top up, please pay to</div>
               {s.pay.bank && <div>Bank: {s.pay.bank}</div>}
               {s.pay.company && <div>Name: {s.pay.company}</div>}
               {s.pay.iban && <div>IBAN: {s.pay.iban}</div>}
