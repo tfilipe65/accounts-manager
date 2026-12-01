@@ -38,7 +38,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {/* Already shown in this window: hide the splash before the first paint, so a reload does not flash it. */}
         <script dangerouslySetInnerHTML={{ __html: `try{if(sessionStorage.getItem("accounts-manager.splash-seen")==="1")document.documentElement.setAttribute("data-splash-seen","")}catch(e){}` }} />
         <Splash />
-        <TaxLabelProvider tax={labels.tax}>
+        <TaxLabelProvider tax={labels.tax} project={labels.project}>
         {session && <Nav user={session} company={company} allowed={allowed} labels={labels} />}
         {session ? (
           // The page itself never scrolls: only this area does, so its scrollbar sits under the top bar, beside the menu.

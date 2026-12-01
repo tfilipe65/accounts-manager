@@ -7,7 +7,7 @@ import { confirmClosedYearWrite } from "@/lib/year-close-client";
 import VatSelect from "@/components/VatSelect";
 import AccountSelect from "@/components/AccountSelect";
 import AmountInput from "@/components/AmountInput";
-import { useTx } from "@/components/TaxLabel";
+import { useTx, useProjectWord } from "@/components/TaxLabel";
 
 const DOC_TYPES = ["Invoice", "Credit Note", "Proforma", "Commission", "Tax Refund", "Interest", "Other"];
 
@@ -46,6 +46,7 @@ export default function IncomeForm({
   creditTargets?: { id: number; label: string; customer_id: number }[];
 }) {
   const tx = useTx();
+  const projectWord = useProjectWord();
   const [state, formAction, pending] = useActionState(action, undefined);
   const [docType, setDocType] = useState(initial?.doc_type ?? "Invoice");
   const [customerId, setCustomerId] = useState<number | "">(initial?.customer_id ?? "");
@@ -161,7 +162,7 @@ export default function IncomeForm({
               <th className="px-2 py-2">{tx("VAT %")}</th>
               <th className="px-2 py-2">Disc. %</th>
               <th className="px-2 py-2">Account</th>
-              <th className="px-2 py-2">Project</th>
+              <th className="px-2 py-2">{projectWord}</th>
               <th className="px-2 py-2" />
             </tr>
           </thead>

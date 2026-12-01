@@ -494,7 +494,7 @@ export default async function DashboardPage() {
         <Heading note={tx("Net of IVA, reporting year")}>Top 10</Heading>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <TopList title={`Best ${labels.client.toLowerCase()} (sales)`} items={d.topClients} empty="No sales yet this year." />
-          <TopList title={`Best ${labels.project.toLowerCase()} (income less costs)`} items={d.topProjects} empty="Nothing booked to a project this year." />
+          <TopList title={`Best ${labels.project.toLowerCase()} (income less costs)`} items={d.topProjects} empty={`Nothing booked to a ${labels.project.replace(/ies$/i, "y").replace(/s$/, "").toLowerCase()} this year.`} />
           <TopList title="Biggest suppliers (spend)" items={d.topSuppliers} empty="No purchases yet this year." />
         </div>
       </section>

@@ -5,6 +5,7 @@ import { formatDate } from "@/lib/formatters";
 import { deleteProjectAction, assignPropertyNumbersAction } from "@/lib/actions/project-form-actions";
 import { isPropertyMode } from "@/lib/actions/property-actions";
 import { getLabels } from "@/lib/labels";
+import { singular } from "@/lib/singular";
 
 type Project = {
   id: number;
@@ -38,7 +39,7 @@ export default async function ProjectsPage() {
             </form>
           )}
           <Link href="/projects/new" className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark">
-            + New project
+            + New {singular(labels.project).toLowerCase()}
           </Link>
         </div>
       </div>

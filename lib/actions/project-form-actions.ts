@@ -24,8 +24,8 @@ function toInput(fd: FormData): ProjectInput {
 
 export async function createProjectFormAction(_prev: { error?: string } | undefined, fd: FormData) {
   const input = toInput(fd);
-  if (!input.code) return { error: "Project code is required." };
-  if (!input.name) return { error: "Project name is required." };
+  if (!input.code) return { error: "The code is required." };
+  if (!input.name) return { error: "The name is required." };
   try {
     await createProject(input);
   } catch (e) {
@@ -36,8 +36,8 @@ export async function createProjectFormAction(_prev: { error?: string } | undefi
 
 export async function updateProjectFormAction(id: number, _prev: { error?: string } | undefined, fd: FormData) {
   const input = toInput(fd);
-  if (!input.code) return { error: "Project code is required." };
-  if (!input.name) return { error: "Project name is required." };
+  if (!input.code) return { error: "The code is required." };
+  if (!input.name) return { error: "The name is required." };
   try {
     await updateProject(id, input);
   } catch (e) {

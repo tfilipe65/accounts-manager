@@ -15,7 +15,7 @@ export default async function NewExpensePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold text-primary">New invoice</h1>
+      <h1 className="text-2xl font-semibold text-primary">New expense</h1>
       <div className="rounded-lg border border-line bg-surface p-6">
         <ExpenseForm
           suppliers={suppliers}

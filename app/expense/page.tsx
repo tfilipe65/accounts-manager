@@ -27,7 +27,7 @@ export default async function ExpensePage({ searchParams }: { searchParams: Prom
         </div>
         <TableFilter dates placeholder="Search by invoice, supplier, amount…" />
         <Link href="/expense/new" className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark">
-          + New invoice
+          + New expense
         </Link>
       </div>
 

@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { useState } from "react";
 import type { Project } from "@/lib/actions/project-actions";
 import { initialsOf } from "@/lib/property-id";
+import { useProjectWord } from "@/components/TaxLabel";
 
 const STATUSES = ["In Progress", "Job Delaid", "On Hold", "Restarted", "Completed", "Def. Liability", "Guarantee Period"];
 
@@ -25,6 +26,7 @@ export default function ProjectForm({
   nextSeq?: number;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
+  const projectWord = useProjectWord();
   const [ownerId, setOwnerId] = useState(String(initial?.owner_customer_id ?? ""));
   const ownerName = owners.find((o) => String(o.id) === ownerId)?.name;
   // what the app will use when the box is left empty: the owner's two initials and the next number in line
@@ -94,7 +96,7 @@ export default function ProjectForm({
           disabled={pending}
           className="rounded-md bg-primary px-4 py-2 font-semibold text-white hover:bg-primary-dark disabled:opacity-60"
         >
-          {pending ? "Saving…" : "Save project"}
+          {pending ? "Saving…" : `Save ${projectWord.toLowerCase()}`}
         </button>
       </div>
     </form>

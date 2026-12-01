@@ -9,13 +9,10 @@ import { isPropertyMode } from "@/lib/actions/property-actions";
 import { parseReportQuery, type ReportQuery } from "@/lib/report-params";
 import { formatDate, formatMoney as fmt } from "@/lib/formatters";
 import PrintButton from "@/components/PrintButton";
+import { singular } from "@/lib/singular";
 
 export const dynamic = "force-dynamic";
 
-const GROUP_LABEL = { party: "client / supplier", account: "account", project: "project", month: "month" } as const;
-
-// "Properties" -> "Property", "Owners" -> "Owner", "Projects" -> "Project"
-const singular = (w: string) => (/ies$/i.test(w) ? w.replace(/ies$/i, "y") : w.replace(/s$/, ""));
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<ReportQuery> }) {
   const taxLabel = (await getLabels()).tax;
@@ -25,6 +22,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const { view, params, bankAccountId, allBanks } = parseReportQuery(q, year);
   const labels = await getLabels();
   const propertyMode = await isPropertyMode();
+  // what each "Summarise by" choice is called (the company's own word for a project: Property, Project, ...)
+  const GROUP_LABEL = { party: "client / supplier", account: "account", project: singular(labels.project).toLowerCase(), month: "month" } as const;
 
   const [parties, projects, accounts, banks] = await Promise.all([
     view === "expense" ? listSupplierOptions() : listCustomerOptions(),
@@ -63,7 +62,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const chosenProperty = params.projectId ? projects.find((p) => p.id === params.projectId) : undefined;
   const showProperty = propertyMode || !!everything?.rows.some((r) => r.property);
   // Property and Account are for your own use on screen: they are left off the printed report
-  const hiddenCols = (showProperty ? 1 : 0) + (allBanks ? 1 : 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -359,11 +357,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <table className="w-full min-w-[56rem] text-sm">
               <thead>
                 <tr className="border-b border-line bg-background text-left text-xs font-semibold uppercase tracking-wide text-neutral-600">
+                  {showProperty && <th className="px-4 py-2 print:hidden">{singular(labels.project)}</th>}
                   <th className="px-4 py-2">Date</th>
                   <th className="px-4 py-2">Description</th>
                   <th className="px-4 py-2">Linked to</th>
                   <th className="px-4 py-2">Client / supplier</th>
-                  {showProperty && <th className="px-4 py-2 print:hidden">{singular(labels.project)}</th>}
                   {allBanks && <th className="px-4 py-2 print:hidden">Account</th>}
                   <th className="px-4 py-2 text-right">In</th>
                   <th className="px-4 py-2 text-right">Out</th>
@@ -372,20 +370,21 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               </thead>
               <tbody className="divide-y divide-line">
                 <tr className="text-neutral-600">
+                  {showProperty && <td className="print:hidden" />}
                   <td className="px-4 py-1.5 italic" colSpan={4}>
                     Brought forward
                   </td>
-                  {hiddenCols > 0 && <td className="print:hidden" colSpan={hiddenCols} />}
+                  {allBanks && <td className="print:hidden" />}
                   <td colSpan={2} />
                   <td className="px-4 py-1.5 text-right">{fmt(everything.broughtForward)}</td>
                 </tr>
                 {everything.rows.map((t) => (
                   <tr key={t.id} className="align-top">
+                    {showProperty && <td className="whitespace-nowrap px-4 py-1.5 text-neutral-600 print:hidden">{t.property}</td>}
                     <td className="whitespace-nowrap px-4 py-1.5">{formatDate(t.date)}</td>
                     <td className="px-4 py-1.5">{t.description}</td>
                     <td className="px-4 py-1.5 text-neutral-600">{t.link_label}</td>
                     <td className="px-4 py-1.5 text-neutral-600">{t.party}</td>
-                    {showProperty && <td className="whitespace-nowrap px-4 py-1.5 text-neutral-600 print:hidden">{t.property}</td>}
                     {allBanks && <td className="px-4 py-1.5 text-neutral-600 print:hidden">{t.bank}</td>}
                     <td className="whitespace-nowrap px-4 py-1.5 text-right text-debit">{t.inn > 0 ? fmt(t.inn) : ""}</td>
                     <td className="whitespace-nowrap px-4 py-1.5 text-right text-credit">{t.out > 0 ? fmt(t.out) : ""}</td>
@@ -394,19 +393,21 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 ))}
                 {everything.rows.length === 0 && (
                   <tr>
+                    {showProperty && <td className="print:hidden" />}
                     <td colSpan={7} className="px-4 py-6 text-center text-neutral-500">
                       No movements in this period.
                     </td>
-                    {hiddenCols > 0 && <td className="print:hidden" colSpan={hiddenCols} />}
+                    {allBanks && <td className="print:hidden" />}
                   </tr>
                 )}
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-primary font-semibold">
+                  {showProperty && <td className="print:hidden" />}
                   <td className="px-4 py-2" colSpan={4}>
                     Total
                   </td>
-                  {hiddenCols > 0 && <td className="print:hidden" colSpan={hiddenCols} />}
+                  {allBanks && <td className="print:hidden" />}
                   <td className="px-4 py-2 text-right">{fmt(everything.totalIn)}</td>
                   <td className="px-4 py-2 text-right">{fmt(everything.totalOut)}</td>
                   <td className="px-4 py-2 text-right">{fmt(everything.closing)}</td>

@@ -7,7 +7,7 @@ import { confirmClosedYearWrite } from "@/lib/year-close-client";
 import VatSelect from "@/components/VatSelect";
 import AccountSelect from "@/components/AccountSelect";
 import AmountInput from "@/components/AmountInput";
-import { useTx } from "@/components/TaxLabel";
+import { useTx, useProjectWord } from "@/components/TaxLabel";
 
 const BLANK_LINE: PurchaseInvoiceLineInput = {
   description: "",
@@ -41,6 +41,7 @@ export default function ExpenseForm({
   creditTargets?: { id: number; label: string; supplier_id: number }[];
 }) {
   const tx = useTx();
+  const projectWord = useProjectWord();
   const [state, formAction, pending] = useActionState(action, undefined);
   const [docType, setDocType] = useState(initial?.doc_type ?? "Invoice");
   const [supplierId, setSupplierId] = useState<number | "">(initial?.supplier_id ?? "");
@@ -122,20 +123,18 @@ export default function ExpenseForm({
           <colgroup>
             <col />
             <col style={{ width: "20rem" }} />
-            <col style={{ width: "6rem" }} />
+            <col style={{ width: "10rem" }} />
             <col style={{ width: "5rem" }} />
             <col style={{ width: "7rem" }} />
-            <col style={{ width: "10rem" }} />
             <col style={{ width: "5rem" }} />
           </colgroup>
           <thead>
             <tr className="border-b border-line bg-background text-left text-xs font-semibold uppercase tracking-wide text-neutral-600">
               <th className="px-2 py-2">Description</th>
               <th className="px-2 py-2">Account</th>
-              <th className="px-2 py-2">Project</th>
+              <th className="px-2 py-2">{projectWord}</th>
               <th className="px-2 py-2">{tx("VAT %")}</th>
               <th className="px-2 py-2">{tx("Amount Inc. VAT")}</th>
-              <th className="px-2 py-2">Remarks</th>
               <th className="px-2 py-2" />
             </tr>
           </thead>
@@ -174,9 +173,6 @@ export default function ExpenseForm({
                   <AmountInput value={l.amount_inc_vat} onChange={(n) => updateLine(i, { amount_inc_vat: n })} />
                 </td>
                 <td className="p-1">
-                  <input className="input" value={l.remarks ?? ""} onChange={(e) => updateLine(i, { remarks: e.target.value })} />
-                </td>
-                <td className="p-1">
                   <button type="button" onClick={() => removeLine(i)} className="text-neutral-500 hover:text-red-700">
                     Remove
                   </button>
@@ -206,7 +202,7 @@ export default function ExpenseForm({
           disabled={pending}
           className="rounded-md bg-primary px-4 py-2 font-semibold text-white hover:bg-primary-dark disabled:opacity-60"
         >
-          {pending ? "Saving…" : "Save invoice"}
+          {pending ? "Saving…" : "Save expense"}
         </button>
       </div>
     </form>
