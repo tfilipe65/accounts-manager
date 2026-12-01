@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { cookieDefaults } from "@/lib/server-mode";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { query, queryOne } from "./db";
@@ -83,12 +84,7 @@ export async function createSession(user: SessionUser, company?: string, viaMast
     .setExpirationTime(`${days}d`)
     .sign(authSecretKey());
   const store = await cookies();
-  store.set(sessionCookieName(companySlug), token, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * days,
-  });
+  store.set(sessionCookieName(companySlug), token, cookieDefaults(60 * 60 * 24 * days));
 }
 
 export async function destroySession() {

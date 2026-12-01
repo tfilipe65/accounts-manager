@@ -46,3 +46,7 @@ next-env.d.ts
 /docs/*.xlsb
 /docs/*.xlsx
 ~$*
+
+# web server package (built by scripts/prepare-server.mjs) and the server data folder
+/server-bundle/
+/deploy/data/

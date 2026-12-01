@@ -15,10 +15,15 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 const button = "rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-60";
 
-export function SetupMasterForm() {
+export function SetupMasterForm({ needsCode = false }: { needsCode?: boolean }) {
   const [state, action, pending] = useActionState(setupMasterAction, undefined);
   return (
     <form action={action} className="flex flex-col gap-3">
+      {needsCode && (
+        <Field label="Setup code (from the server's settings)">
+          <input name="setup_code" type="password" required autoComplete="off" className="input" />
+        </Field>
+      )}
       <Field label="Name">
         <input name="name" required className="input" />
       </Field>

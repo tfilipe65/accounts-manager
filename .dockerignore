@@ -1,0 +1,21 @@
+# Keep the build small and keep company data and secrets out of the image.
+.git
+.next
+node_modules
+src-tauri
+desktop
+desktop-bundle
+server-bundle
+docs
+.claude
+.vscode
+db/profiles
+db/workbook-export
+.env
+.env.*
+**/.env
+*.xlsb
+*.xlsx
+*.log
+tsconfig.tsbuildinfo
+deploy/data

@@ -1,0 +1,54 @@
+# Accounts Manager on the web server: the app, and Caddy in front of it for https (it gets and renews the certificate
+# for accounts.algarvebuilders.net by itself).
+#
+#   cp .env.example .env     (then fill in AUTH_SECRET)
+#   mkdir -p data && sudo chown 1000:1000 data
+#   docker compose up -d --build
+#
+# The company data is the folder ./data next to this file: that folder IS the data (and what you back up).
+# IMPORTANT: run exactly ONE accounts container on a data folder. The embedded databases allow one program at a time.
+name: accounts-manager
+
+services:
+  accounts:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        ACCOUNTS_ALLOWED_ORIGINS: accounts.algarvebuilders.net
+    image: accounts-manager:latest
+    container_name: accounts-manager
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/data
+    expose:
+      - "3000"
+    # "stop" lets the app close every company database properly before it exits (it needs a few seconds)
+    stop_grace_period: 45s
+    networks:
+      - web
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: accounts-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - accounts
+    networks:
+      - web
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  web: {}

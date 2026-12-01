@@ -11,6 +11,7 @@
 import type { Company } from "./companies";
 import { openCompanyDatabase } from "./db";
 import { createBackup } from "./backup";
+import { serverMode } from "./server-mode";
 import { SPLIT_SEPARATOR as SPLIT_NOTE } from "./banking-group";
 
 type Tx = { query: (text: string, params?: unknown[]) => Promise<{ rows: any[] }> }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -674,6 +675,7 @@ async function generate(tx: Tx, company: Company, profile: Profile, today: strin
 
 /** Fill an empty company with made-up but realistic data. Refuses a company that already has entries. */
 export async function loadSampleData(company: Company): Promise<string> {
+  if (serverMode()) throw new Error("Sample data is switched off on the live server.");
   const db = await openCompanyDatabase(company);
   const n = Number(
     (await db.query<{ n: string }>(
@@ -690,6 +692,7 @@ export async function loadSampleData(company: Company): Promise<string> {
 
 /** Empty a company's entries and master data (after a backup). Keeps the chart of accounts, settings, bank accounts and logins. */
 export async function clearCompanyData(company: Company): Promise<void> {
+  if (serverMode()) throw new Error("Clearing a company is switched off on the live server.");
   const db = await openCompanyDatabase(company);
   await createBackup(db, company, "-before-clear");
   await db.transaction(async (tx) => {

@@ -1,0 +1,24 @@
+# systemd unit for running Accounts Manager WITHOUT Docker (Linux). See README-DEPLOY.md, "Without Docker".
+# Install:   sudo cp accounts-manager.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#            sudo systemctl enable --now accounts-manager
+[Unit]
+Description=Accounts Manager (accounts.algarvebuilders.net)
+After=network.target
+
+[Service]
+User=accounts
+Group=accounts
+WorkingDirectory=/opt/accounts-manager/server-bundle/server
+ExecStart=/usr/bin/node server.js
+EnvironmentFile=/etc/accounts-manager.env
+Restart=always
+RestartSec=5
+# "stop" lets the app close every company database properly before it exits
+KillSignal=SIGTERM
+TimeoutStopSec=45
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/accounts-manager
+
+[Install]
+WantedBy=multi-user.target

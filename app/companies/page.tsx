@@ -2,6 +2,7 @@ import { listCompanies } from "@/lib/companies";
 import { getMaster, hasMasterAdmin } from "@/lib/master-admin";
 import { openCompanyAction, masterLogoutAction } from "@/lib/actions/company-actions";
 import { AddCompanyForm, DemoDataForms, MasterLoginForm, SetupMasterForm } from "./MasterForms";
+import { serverMode } from "@/lib/server-mode";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +49,7 @@ export default async function CompaniesPage() {
               </form>
             </div>
             <AddCompanyForm />
-            <DemoDataForms />
+            {!serverMode() && <DemoDataForms />}
           </div>
         ) : masterExists ? (
           <div className="flex max-w-sm flex-col gap-3">
@@ -63,7 +64,7 @@ export default async function CompaniesPage() {
               First start. This login sits above all the companies: it can open any of them and add new ones. Each company has its own
               separate users, set up inside it.
             </p>
-            <SetupMasterForm />
+            <SetupMasterForm needsCode={serverMode()} />
           </div>
         )}
       </section>

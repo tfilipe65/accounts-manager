@@ -8,7 +8,7 @@ const PUBLIC_PATHS = ["/login", "/companies"];
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  if (pathname.startsWith("/_next") || pathname.startsWith("/favicon")) {
+  if (pathname.startsWith("/_next") || pathname.startsWith("/favicon") || pathname === "/healthz") {
     return NextResponse.next();
   }
 

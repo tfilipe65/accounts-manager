@@ -6,14 +6,21 @@ import { verifyCredentials, createSession, destroySession, hasAnyUser, getSessio
 import { query, queryOne } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { passwordProblem } from "@/lib/password-policy";
+import { throttleBlocked, throttleFail, throttleClear } from "@/lib/login-throttle";
 
 export async function loginAction(_prevState: { error?: string } | undefined, formData: FormData) {
   const username = String(formData.get("username") || "").trim();
   const password = String(formData.get("password") || "");
   if (!username || !password) return { error: "Enter a username and password." };
 
+  const blocked = await throttleBlocked();
+  if (blocked) return { error: blocked };
   const result = await verifyCredentials(username, password);
-  if ("error" in result) return { error: result.error };
+  if ("error" in result) {
+    await throttleFail();
+    return { error: result.error };
+  }
+  await throttleClear();
 
   await createSession(result.user);
   redirect(result.user.mustChangePassword ? "/account" : "/");

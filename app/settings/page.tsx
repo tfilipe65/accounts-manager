@@ -7,6 +7,7 @@ import { getCurrentCompany } from "@/lib/current-company";
 import { backupsDir, listBackups } from "@/lib/backup";
 import SettingsForm from "@/components/SettingsForm";
 import LogoPanel from "@/components/LogoPanel";
+import { serverMode } from "@/lib/server-mode";
 import { getLogoVersion } from "@/lib/logo";
 import UsersPanel from "@/components/UsersPanel";
 import YearCloseForm from "@/components/YearCloseForm";
@@ -57,10 +58,12 @@ export default async function SettingsPage() {
         <BackupPanel backups={backups} folder={company ? backupsDir(company.slug) : ""} />
       </div>
 
-      <div>
-        <h2 className="mb-3 text-lg font-semibold text-primary">Sample data</h2>
-        <SampleDataPanel companyName={company?.name ?? "this company"} />
-      </div>
+      {!serverMode() && (
+        <div>
+          <h2 className="mb-3 text-lg font-semibold text-primary">Sample data</h2>
+          <SampleDataPanel companyName={company?.name ?? "this company"} />
+        </div>
+      )}
 
       <div>
         <h2 className="mb-3 text-lg font-semibold text-primary">Logins</h2>

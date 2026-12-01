@@ -1,6 +1,9 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { cookieDefaults, serverMode } from "@/lib/server-mode";
+import { throttleBlocked, throttleFail, throttleClear } from "@/lib/login-throttle";
+import crypto from "crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { addCompany, getCompany } from "@/lib/companies";
@@ -21,7 +24,7 @@ type FormState = { error?: string } | undefined;
 /** Open a company. The master administrator goes straight in as that company's admin; anyone else signs in with the company's own users. */
 export async function openCompanyAction(slug: string) {
   if (!getCompany(slug)) redirect("/companies");
-  (await cookies()).set(COMPANY_COOKIE, slug, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
+  (await cookies()).set(COMPANY_COOKIE, slug, cookieDefaults(60 * 60 * 24 * 365));
   const master = await getMaster();
   if (master) {
     await createSession({ id: 0, username: master.username, name: master.name, role: "ADMIN" }, slug, true);
@@ -32,6 +35,20 @@ export async function openCompanyAction(slug: string) {
 
 export async function setupMasterAction(_prev: FormState, formData: FormData): Promise<FormState> {
   if (hasMasterAdmin()) return { error: "The administrator account already exists. Sign in instead." };
+  if (serverMode()) {
+    // On the web server nobody may simply claim the administrator account: it needs the setup code from the server's settings.
+    const wanted = process.env.ACCOUNTS_SETUP_CODE ?? "";
+    if (!wanted) return { error: "The administrator cannot be created from the web page on this server. It is set up with the server's files." };
+    const blocked = await throttleBlocked();
+    if (blocked) return { error: blocked };
+    const given = String(formData.get("setup_code") || "");
+    const a = Buffer.from(given);
+    const b = Buffer.from(wanted);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      await throttleFail();
+      return { error: "That setup code is not right." };
+    }
+  }
   const name = String(formData.get("name") || "").trim();
   const username = String(formData.get("username") || "").trim();
   const password = String(formData.get("password") || "");
@@ -45,8 +62,14 @@ export async function setupMasterAction(_prev: FormState, formData: FormData): P
 }
 
 export async function masterLoginAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const blocked = await throttleBlocked();
+  if (blocked) return { error: blocked };
   const master = verifyMaster(String(formData.get("username") || "").trim(), String(formData.get("password") || ""));
-  if (!master) return { error: "Incorrect administrator username or password." };
+  if (!master) {
+    await throttleFail();
+    return { error: "Incorrect administrator username or password." };
+  }
+  await throttleClear();
   await createMasterSession(master);
   redirect("/companies");
 }

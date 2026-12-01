@@ -7,6 +7,7 @@ import path from "path";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { cookieDefaults } from "@/lib/server-mode";
 import { dataDir } from "./data-dir";
 import { authSecretKey } from "./authSecret";
 import { MASTER_COOKIE } from "./company-cookie";
@@ -48,7 +49,7 @@ export const MASTER_SESSION_DAYS = 90;
 
 export async function createMasterSession(master: Master): Promise<void> {
   const token = await new SignJWT({ ...master }).setProtectedHeader({ alg: "HS256" }).setExpirationTime(`${MASTER_SESSION_DAYS}d`).sign(authSecretKey());
-  (await cookies()).set(MASTER_COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * MASTER_SESSION_DAYS });
+  (await cookies()).set(MASTER_COOKIE, token, cookieDefaults(60 * 60 * 24 * MASTER_SESSION_DAYS));
 }
 
 export async function destroyMasterSession(): Promise<void> {

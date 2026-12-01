@@ -1,0 +1,24 @@
+# https for accounts.algarvebuilders.net. Caddy gets the certificate from Let's Encrypt and renews it.
+# Before the first start, the DNS record for the name must point at this server, and ports 80 and 443 must be open.
+accounts.algarvebuilders.net {
+	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Optional, recommended for a system that holds client money: let only your own addresses in.
+	# Remove the "#" in front of the next five lines and put in the office / home addresses.
+	# @outside not remote_ip 203.0.113.10 198.51.100.0/24
+	# handle @outside {
+	# 	respond "Not available" 403
+	# }
+
+	# Caddy passes the real visitor address (X-Forwarded-For) and the original Host on to the app, which it needs
+	# for the sign-in attempt limit and for accepting forms.
+	reverse_proxy accounts:3000
+}
