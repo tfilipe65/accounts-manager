@@ -3,7 +3,7 @@
 
       powershell -ExecutionPolicy Bypass -File deploy\make-source-package.ps1
 
-  Makes accounts-manager-source-<date>.tar.gz (and its .sha256) in "accounts-migration" on the Desktop. It contains every
+  Makes accounts-manager-source-<date>.tar.gz in "accounts-migration" on the Desktop. It contains every
   file of the project that git knows about or would commit (git's own ignore list keeps out the Excel files, the .env
   files, the company profiles and the build folders).
 #>
@@ -42,9 +42,7 @@ try {
   & tar -czf $archive -C $stage accounts-manager
   if ($LASTEXITCODE -ne 0) { throw "tar failed" }
   Remove-Item $stage -Recurse -Force
-  $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
-  [IO.File]::WriteAllText("$archive.sha256", "$hash  $(Split-Path -Leaf $archive)`n", (New-Object Text.UTF8Encoding($false)))
-
+  
   $dirty = git status --porcelain
   Write-Host "Made $archive  ($([math]::Round((Get-Item $archive).Length / 1MB, 1)) MB, $($files.Count) files, based on commit $commit)"
   if ($dirty) { Write-Host "Note: it includes changes that are not committed yet." }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Puts Tony's company data on the server, proves it arrived whole, and starts the app.
 #   bash migrate.sh /path/to/accounts-data-<name>.tar.gz
-# The two small files Tony sends with it (…tar.gz.sha256 and fingerprint-desktop-<name>.txt) must be in the same folder.
+# (The fingerprint of Tony's PC is inside the data file.)
 # Run it again with a newer data file for the final move: whatever data the server holds is moved aside (never deleted).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -14,14 +14,13 @@ as_root() { if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi; }
 [ -f "$1" ] || die "File not found: $1"
 [ -f .env ] || die "Run 'bash setup.sh' first."
 
-file=$(readlink -f "$1"); dir=$(dirname "$file"); base=$(basename "$file")
-stem=${base#accounts-data-}; stem=${stem%.tar.gz}
-finger="$dir/fingerprint-desktop-$stem.txt"
-[ -f "$dir/$base.sha256" ] || die "Missing $base.sha256 next to the data file."
-[ -f "$finger" ] || die "Missing fingerprint-desktop-$stem.txt next to the data file."
+file=$(readlink -f "$1")
 
-say "1/5  Did the file arrive whole?"
-(cd "$dir" && sha256sum -c "$base.sha256") || die "The file is damaged or incomplete. Ask Tony to send it again."
+say "1/5  Is the file intact?"
+gzip -t "$file" 2>/dev/null || die "The file is damaged or incomplete. Ask Tony to send it again."
+listing=$(tar -tzf "$file" 2>/dev/null || true)
+grep -qE '^(\./)?fingerprint-desktop\.txt$' <<< "$listing" || die "This is not one of Tony's data files (no fingerprint inside)."
+echo "OK"
 
 say "2/5  Stopping the app and clearing the way"
 docker compose stop accounts >/dev/null 2>&1 || true
@@ -37,6 +36,9 @@ mkdir -p data
 
 say "3/5  Unpacking"
 tar -xzf "$file" -C data
+finger=fingerprint-desktop.txt
+[ -f data/fingerprint-desktop.txt ] || die "The fingerprint is missing from the data file."
+as_root mv -f data/fingerprint-desktop.txt "$finger"     # it is not data: keep it next to the scripts
 as_root chown -R 1000:1000 data
 [ -f data/admin.json ] && [ -f data/companies.json ] && [ -d data/companies ] || die "The archive does not look right (admin.json, companies.json or companies/ missing)."
 echo "Companies found: $(ls data/companies | tr '\n' ' ')"

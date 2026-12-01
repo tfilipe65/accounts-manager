@@ -4,11 +4,10 @@
   Run it on the PC where the desktop app is installed, with the app CLOSED:
       powershell -ExecutionPolicy Bypass -File deploy\make-migration-bundle.ps1
 
-  It makes three files in the folder "accounts-migration" on the Desktop:
-      accounts-data-<date>.tar.gz       the company data (every company, the administrator login, the company list)
-      accounts-data-<date>.tar.gz.sha256   to check the file arrived whole
-      fingerprint-desktop-<date>.txt    what the data looks like now; the server must show exactly the same
-  Send them to Filipe by a private route (not plain e-mail: it holds the books).
+  It makes ONE file in the folder "accounts-migration" on the Desktop:
+      accounts-data-<label>-<date>.tar.gz   every company, the administrator login, the company list, and the
+                                            fingerprint (what the data looks like now; the server must show exactly the same)
+  Send it to Filipe by a private route (not plain e-mail: it holds the books).
 
   Nothing is changed on this PC. The desktop data stays where it is.
 #>
@@ -32,7 +31,7 @@ if (-not (Get-Command tar -ErrorAction SilentlyContinue)) { throw "tar.exe is ne
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $stamp = "$Label-" + (Get-Date -Format "yyyyMMdd-HHmm")
 $archive = Join-Path $OutDir "accounts-data-$stamp.tar.gz"
-$finger = Join-Path $OutDir "fingerprint-desktop-$stamp.txt"
+$finger = Join-Path $env:TEMP "fingerprint-desktop-$stamp.txt"   # travels INSIDE the data file
 
 # 2. The fingerprint first (it opens and closes every database cleanly), then the copy.
 #    Written as plain UTF-8 with Unix line ends, so the server can compare it with its own, byte for byte.
@@ -48,6 +47,7 @@ if (Select-String -Path $finger -Pattern "COULD NOT BE READ" -Quiet) { throw "A 
 $stage = Join-Path $env:TEMP "accounts-migration-$stamp"
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item (Join-Path $DataDir "companies") (Join-Path $stage "companies") -Recurse -Force
+Copy-Item $finger (Join-Path $stage "fingerprint-desktop.txt") -Force
 foreach ($f in @("admin.json", "companies.json")) {
   if (Test-Path (Join-Path $DataDir $f)) { Copy-Item (Join-Path $DataDir $f) $stage -Force } else { Write-Warning "$f not found in $DataDir" }
 }
@@ -55,8 +55,6 @@ foreach ($f in @("admin.json", "companies.json")) {
 if ($LASTEXITCODE -ne 0) { throw "tar failed" }
 Remove-Item $stage -Recurse -Force
 
-$hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
-[IO.File]::WriteAllText("$archive.sha256", "$hash  $(Split-Path -Leaf $archive)`n", (New-Object Text.UTF8Encoding($false)))
 
 Write-Host ""
 Write-Host "Done. In $OutDir :"

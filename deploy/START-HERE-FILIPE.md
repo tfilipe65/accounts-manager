@@ -10,7 +10,7 @@ Run **one instance only** on that folder, and never copy it while the app runs.
 
 - A Linux server with **Docker + the Docker Compose plugin**, 4 GB RAM, a few GB of disk.
 - The DNS record **accounts.algarvebuilders.net → this server's public IP**, and ports **80 and 443** open (Caddy gets the https certificate by itself).
-- From Tony, in one folder: `accounts-manager-source-….tar.gz`, `accounts-data-….tar.gz` and the small `.sha256` / `fingerprint-desktop-….txt` files that go with each. Keep the data files private: they are the books.
+- From Tony, one folder with three files: `START-HERE-FILIPE.md` (this page), `accounts-manager-source-….tar.gz` (the program) and `accounts-data-….tar.gz` (the data: it holds the books, keep it private).
 
 ## Step 1 — Set up (once)
 
@@ -26,7 +26,7 @@ Checks Docker, creates the secret settings file by itself, prepares the data fol
 ```bash
 bash migrate.sh /path/to/accounts-data-….tar.gz
 ```
-Checks the file arrived whole, unpacks it, **proves every company is identical to Tony's PC**, then starts the app.
+Checks the file is intact, unpacks it, **proves every company is identical to Tony's PC**, then starts the app.
 It must end with `IDENTICAL` and `DONE`. If it says `STOP`, do not go on: send Tony the message (and `fingerprint-diff.txt` if it made one).
 
 ## Step 3 — Check it
@@ -45,7 +45,7 @@ echo '30 2 * * *  root  DATA=/full/path/to/accounts-manager/deploy/data DEST=use
 ## Step 5 — The final move (Tony tells you the day)
 
 The first run is **practice**: it only proves the process while everybody keeps working on the PC. On the final day Tony sends a new
-`accounts-data-final-….tar.gz` (with its two small files). Run Step 2 again with it. It asks `Move it aside? Type yes`: answer `yes`
+`accounts-data-final-….tar.gz`. Run Step 2 again with it. It asks `Move it aside? Type yes`: answer `yes`
 (the practice data is kept in a `data-before-…` folder, not deleted). Same checks, same `IDENTICAL`.
 
 ## Afterwards
