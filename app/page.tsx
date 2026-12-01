@@ -7,7 +7,6 @@ import { getEffectiveReportingYear } from "@/lib/reporting-year";
 import { getLabels } from "@/lib/labels";
 import { formatMoney as fmt } from "@/lib/formatters";
 import type { Metric, MetricStatus } from "@/lib/metrics";
-import BalanceWarningBanner from "@/components/BalanceWarningBanner";
 import BarChart from "@/components/BarChart";
 import LineChart from "@/components/LineChart";
 import DonutChart from "@/components/DonutChart";
@@ -239,7 +238,6 @@ export default async function DashboardPage() {
         </p>
       </div>
 
-      <BalanceWarningBanner diagnostics={d.diagnostics} />
 
       {/* ---------- Overview: the six charts of the old Excel dashboard ---------- */}
       <section className="flex flex-col gap-3">

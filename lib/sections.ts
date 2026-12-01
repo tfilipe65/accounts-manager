@@ -11,6 +11,7 @@ export const SECTIONS: { key: string; href: string; label: string; group: MenuGr
   // Admin
   { key: "chart-of-accounts", href: "/chart-of-accounts", label: "Chart of Accounts", group: "Admin", adminOnly: true },
   { key: "checks", href: "/checks", label: "Checks", group: "Admin", adminOnly: true },
+  { key: "balance-guard", href: "/balance-guard", label: "Balance Guard", group: "Data analysis" },
   // Master data
   { key: "customers", href: "/customers", label: "Clients", group: "Master data" },
   { key: "suppliers", href: "/suppliers", label: "Suppliers", group: "Master data" },

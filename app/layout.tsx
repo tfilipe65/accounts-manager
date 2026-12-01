@@ -8,6 +8,7 @@ import { getLabels } from "@/lib/labels";
 import Nav from "@/components/Nav";
 import Splash from "@/components/Splash";
 import PrintHeader from "@/components/PrintHeader";
+import BalanceGuardBanner from "@/components/BalanceGuardBanner";
 import { TaxLabelProvider } from "@/components/TaxLabel";
 import NoAccessPage from "@/app/no-access/page";
 
@@ -64,6 +65,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 <tr>
                   <td>
                     {!denied && <PrintHeader />}
+                    {!denied && !pathname.startsWith("/balance-guard") && <BalanceGuardBanner />}
                     <div className="app-main mx-auto max-w-[1800px]">{denied ? <NoAccessPage /> : children}</div>
                   </td>
                 </tr>

@@ -1,18 +1,13 @@
 import { Fragment } from "react";
 import { getTrialBalance } from "@/lib/actions/trial-balance-actions";
-import { getBalanceDiagnostics } from "@/lib/actions/balance-diagnostics-actions";
 import { getEffectiveReportingYear } from "@/lib/reporting-year";
 import { reportingYearCutoffDate } from "@/lib/reporting-year-utils";
 import { formatMoney as fmt } from "@/lib/formatters";
-import BalanceWarningBanner from "@/components/BalanceWarningBanner";
 
 export default async function TrialBalancePage() {
   const year = await getEffectiveReportingYear();
   const cutoff = reportingYearCutoffDate(year);
-  const [{ rows, totalDebit, totalCredit }, diagnostics] = await Promise.all([
-    getTrialBalance(cutoff ?? undefined),
-    getBalanceDiagnostics(),
-  ]);
+  const { rows, totalDebit, totalCredit } = await getTrialBalance(cutoff ?? undefined);
   const outOfBalance = Math.abs(totalDebit - totalCredit) > 0.005;
 
   const byGroup = new Map<string, typeof rows>();
@@ -33,7 +28,6 @@ export default async function TrialBalancePage() {
         </span>
       </div>
 
-      <BalanceWarningBanner diagnostics={diagnostics} />
 
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
         <table className="w-full text-sm">
