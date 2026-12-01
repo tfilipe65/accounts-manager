@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { setupMasterAction, masterLoginAction, addCompanyAction } from "@/lib/actions/company-actions";
 import { loadSampleDataAllAction, startFreshAllAction } from "@/lib/actions/sample-data-actions";
+import StartFreshForm from "@/components/StartFreshForm";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -109,17 +110,14 @@ export function DemoDataForms() {
             {loadPending ? "Loading… this takes a little while" : "Load sample data into every empty company"}
           </button>
         </form>
-        <form
-          action={(fd) => {
-            if (!window.confirm("Delete ALL entries and master data in EVERY company? Charts of accounts, settings, bank accounts and logins stay. Each company is backed up first.")) return;
-            freshAction(fd);
-          }}
-        >
-          <button type="submit" disabled={freshPending} className="rounded-md border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60">
-            {freshPending ? "Clearing…" : "Start fresh in every company"}
-          </button>
-        </form>
       </div>
+      <StartFreshForm
+        action={freshAction}
+        pending={freshPending}
+        word="DELETE EVERYTHING"
+        buttonLabel="Start fresh in every company"
+        warning="This deletes ALL entries and master data in EVERY company: clients, suppliers, staff, invoices, bank entries, properties. Charts of accounts, settings, bank accounts and logins stay. Each company is backed up first."
+      />
       {load?.error && <p className="text-sm text-red-700">{load.error}</p>}
       {load?.success && <p className="text-sm text-green-700">{load.message}</p>}
       {fresh?.error && <p className="text-sm text-red-700">{fresh.error}</p>}

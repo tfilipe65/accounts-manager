@@ -43,7 +43,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "tar failed" }
   Remove-Item $stage -Recurse -Force
   $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
-  "$hash  $(Split-Path -Leaf $archive)" | Out-File -Encoding ascii "$archive.sha256"
+  [IO.File]::WriteAllText("$archive.sha256", "$hash  $(Split-Path -Leaf $archive)`n", (New-Object Text.UTF8Encoding($false)))
 
   $dirty = git status --porcelain
   Write-Host "Made $archive  ($([math]::Round((Get-Item $archive).Length / 1MB, 1)) MB, $($files.Count) files, based on commit $commit)"

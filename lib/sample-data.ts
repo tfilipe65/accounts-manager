@@ -691,10 +691,10 @@ export async function loadSampleData(company: Company): Promise<string> {
 }
 
 /** Empty a company's entries and master data (after a backup). Keeps the chart of accounts, settings, bank accounts and logins. */
-export async function clearCompanyData(company: Company): Promise<void> {
+export async function clearCompanyData(company: Company): Promise<string> {
   if (serverMode()) throw new Error("Clearing a company is switched off on the live server.");
   const db = await openCompanyDatabase(company);
-  await createBackup(db, company, "-before-clear");
+  const backup = await createBackup(db, company, "-before-clear");
   await db.transaction(async (tx) => {
     for (const table of [
       "bank_transactions",
@@ -705,13 +705,14 @@ export async function clearCompanyData(company: Company): Promise<void> {
       "journal_entries",
       "opening_balances",
       "employees",
+      "projects", // before customers: a property points at its owner
       "customers",
       "suppliers",
       "products_services",
-      "projects",
     ]) {
       await tx.query(`DELETE FROM ${table}`);
     }
     await tx.query("UPDATE app_settings SET closed_through_year = NULL WHERE id = 1");
   });
+  return backup.file;
 }

@@ -16,7 +16,9 @@ param(
   [string]$DataDir = (Join-Path $env:LOCALAPPDATA "net.algarvebuilders.accounts-manager"),
   [string]$OutDir = (Join-Path ([Environment]::GetFolderPath("Desktop")) "accounts-migration"),
   # ONLY for trying this script out on a copy of the data. Never use it on the real data: a copy of an open database can be broken.
-  [switch]$SkipAppCheck
+  [switch]$SkipAppCheck,
+  # "practice" or "final": part of the file names, so nobody mixes them up
+  [string]$Label = "practice"
 )
 $ErrorActionPreference = "Stop"
 
@@ -28,15 +30,18 @@ if (-not (Test-Path (Join-Path $DataDir "companies"))) { throw "No company data 
 if (-not (Get-Command tar -ErrorAction SilentlyContinue)) { throw "tar.exe is needed (it comes with Windows 10 and 11)." }
 
 New-Item -ItemType Directory -Force $OutDir | Out-Null
-$stamp = Get-Date -Format "yyyyMMdd-HHmm"
+$stamp = "$Label-" + (Get-Date -Format "yyyyMMdd-HHmm")
 $archive = Join-Path $OutDir "accounts-data-$stamp.tar.gz"
 $finger = Join-Path $OutDir "fingerprint-desktop-$stamp.txt"
 
 # 2. The fingerprint first (it opens and closes every database cleanly), then the copy.
+#    Written as plain UTF-8 with Unix line ends, so the server can compare it with its own, byte for byte.
 Write-Host "Reading every company to make the fingerprint..."
 $repo = Split-Path -Parent $PSScriptRoot
-& node (Join-Path $repo "scripts\verify-data.mjs") $DataDir | Out-File -Encoding utf8 $finger
-if ($LASTEXITCODE -ne 0) { throw "A company could not be read (see $finger). Do not migrate until that is understood." }
+$lines = & node (Join-Path $repo "scripts\verify-data.mjs") $DataDir
+if ($LASTEXITCODE -ne 0) { throw "A company could not be read. Do not migrate until that is understood." }
+[IO.File]::WriteAllText($finger, (($lines | ForEach-Object { "$_" }) -join "`n") + "`n", (New-Object Text.UTF8Encoding($false)))
+if (Select-String -Path $finger -Pattern "COULD NOT BE READ" -Quiet) { throw "A company could not be read (see $finger). Do not migrate until that is understood." }
 
 # 3. What goes: the companies (databases), the administrator login and the company list.
 #    What stays: the old browser cache, the log, the old login secret (the server has its own) and the dated backups.
@@ -51,7 +56,7 @@ if ($LASTEXITCODE -ne 0) { throw "tar failed" }
 Remove-Item $stage -Recurse -Force
 
 $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
-"$hash  $(Split-Path -Leaf $archive)" | Out-File -Encoding ascii "$archive.sha256"
+[IO.File]::WriteAllText("$archive.sha256", "$hash  $(Split-Path -Leaf $archive)`n", (New-Object Text.UTF8Encoding($false)))
 
 Write-Host ""
 Write-Host "Done. In $OutDir :"

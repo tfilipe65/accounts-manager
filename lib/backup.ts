@@ -65,6 +65,16 @@ export async function createBackup(db: PGlite, company: Company, label = ""): Pr
   return { file, bytes: s.size, at: s.mtime.toISOString() };
 }
 
+/** Keep a backup file the user brought from their computer, in the company's backups folder, so it can be restored like any other. */
+export function saveUploadedBackup(slug: string, data: Buffer): string {
+  const dir = backupsDir(slug);
+  fs.mkdirSync(dir, { recursive: true });
+  const file = `${slug}_${stamp()}-uploaded.tar.gz`;
+  fs.writeFileSync(path.join(dir, file), data);
+  prune(slug);
+  return file;
+}
+
 /** The once-a-day copy. Never lets a failed backup stop the app from opening. */
 export async function autoBackup(db: PGlite, company: Company): Promise<void> {
   try {

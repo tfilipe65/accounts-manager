@@ -3,8 +3,10 @@
 import { useActionState } from "react";
 import { loadSampleDataAction, startFreshAction } from "@/lib/actions/sample-data-actions";
 import { useTx } from "@/components/TaxLabel";
+import StartFreshForm from "@/components/StartFreshForm";
+import FreshDone from "@/components/FreshDone";
 
-type Result = { error?: string; success?: boolean; message?: string } | undefined;
+type Result = { error?: string; success?: boolean; message?: string; file?: string } | undefined;
 
 export default function SampleDataPanel({ companyName }: { companyName: string }) {
   const tx = useTx();
@@ -21,21 +23,18 @@ export default function SampleDataPanel({ companyName }: { companyName: string }
             {loadPending ? "Loading…" : "Load sample data"}
           </button>
         </form>
-        <form
-          action={(fd) => {
-            if (!window.confirm(`Delete ALL entries and master data (clients, suppliers, invoices, bank entries, staff, projects) in ${companyName}? The chart of accounts, settings, bank accounts and logins stay. A backup is made first.`)) return;
-            freshAction(fd);
-          }}
-        >
-          <button type="submit" disabled={freshPending} className="rounded-md border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60">
-            {freshPending ? "Clearing…" : "Start fresh (delete all data)"}
-          </button>
-        </form>
       </div>
+      <StartFreshForm
+        action={freshAction}
+        pending={freshPending}
+        word={companyName}
+        buttonLabel="Start fresh (delete all data)"
+        warning={`Start fresh deletes ALL entries and master data in ${companyName}: clients, suppliers, staff, invoices, bank entries, properties. The chart of accounts, settings, bank accounts and logins stay. A backup is made first.`}
+      />
       {load?.error && <p className="text-sm text-red-700">{load.error}</p>}
       {load?.success && <p className="text-sm text-green-700">{load.message}</p>}
       {fresh?.error && <p className="text-sm text-red-700">{fresh.error}</p>}
-      {fresh?.success && <p className="text-sm text-green-700">{fresh.message}</p>}
+      {fresh?.success && (fresh.file ? <FreshDone file={fresh.file} /> : <p className="text-sm text-green-700">{fresh.message}</p>)}
     </div>
   );
 }

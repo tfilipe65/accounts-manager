@@ -1,6 +1,6 @@
 # Accounts Manager on the web server (accounts.algarvebuilders.net)
 
-For whoever runs the server (Filipe). The data move from the desktop is in **MIGRATION.md**; this file is about the server itself.
+Reference for whoever runs the server (Filipe). **The steps to follow are in START-HERE-FILIPE.md**; this file explains the server in more detail (settings, backups, security, running without Docker).
 
 ## What it is
 
@@ -24,26 +24,9 @@ One Node.js program (a Next.js web app) with **embedded databases**: every compa
 
 ## Install
 
-```bash
-tar -xzf accounts-manager-source-*.tar.gz        # makes the folder accounts-manager/
-cd accounts-manager/deploy
-
-cp .env.example .env
-openssl rand -base64 48                          # copy the output into .env as AUTH_SECRET=...
-nano .env
-
-mkdir -p data && sudo chown 1000:1000 data       # the app runs as user "node" (uid 1000) inside the container
-```
-
-Now put the company data in `data/` (see **MIGRATION.md**), then:
-
-```bash
-docker compose up -d --build                     # builds the image (a few minutes the first time) and starts everything
-docker compose logs -f accounts                  # "Ready" means it is up (Ctrl+C leaves it running)
-curl -s https://accounts.algarvebuilders.net/healthz     # prints: ok
-```
-
-Open https://accounts.algarvebuilders.net/companies and sign in as the administrator.
+See **START-HERE-FILIPE.md**: `bash setup.sh` (once), then `bash migrate.sh <data file>`. They do what is described below by hand:
+create `.env` with a random `AUTH_SECRET`, create `data/` owned by uid 1000, `docker compose build`, unpack the data into `data/`,
+prove it with the fingerprint, `docker compose up -d`. Check `curl -s https://accounts.algarvebuilders.net/healthz` prints `ok`.
 
 ## Settings (the `.env` file)
 

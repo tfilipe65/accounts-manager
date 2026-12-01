@@ -11,7 +11,9 @@ import { listCompanies } from "@/lib/companies";
 import { getMaster } from "@/lib/master-admin";
 import { clearCompanyData, loadSampleData } from "@/lib/sample-data";
 
-type Result = { error?: string; success?: boolean; message?: string };
+type Result = { error?: string; success?: boolean; message?: string; file?: string };
+
+const EVERYTHING = "DELETE EVERYTHING";
 
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -29,15 +31,19 @@ export async function loadSampleDataAction(_prev: Result | undefined, _fd: FormD
   }
 }
 
-export async function startFreshAction(_prev: Result | undefined, _fd: FormData): Promise<Result> {
+export async function startFreshAction(_prev: Result | undefined, fd: FormData): Promise<Result> {
   try {
     const admin = await requireAdminForAction();
     const company = await getCurrentCompany();
     if (!company) return { error: "Choose a company first." };
-    await clearCompanyData(company);
+    // Checked here, not only in the form: the company's name must be typed exactly, so a stray click can never wipe a company.
+    if (String(fd.get("confirm") ?? "").trim().toLowerCase() !== company.name.trim().toLowerCase()) {
+      return { error: `Nothing was deleted. To confirm, type the company name exactly: ${company.name}` };
+    }
+    const file = await clearCompanyData(company);
     await writeAudit(admin, "sample-data.clear", company.name);
     revalidatePath("/", "layout");
-    return { success: true, message: "All entries and master data are cleared. A backup was kept in Settings > Backup." };
+    return { success: true, file, message: "All entries and master data are cleared." };
   } catch (e) {
     return { error: message(e, "Could not clear the data.") };
   }
@@ -65,8 +71,9 @@ export async function loadSampleDataAllAction(_prev: Result | undefined, _fd: Fo
 }
 
 /** From the company list: empty every company (each is backed up first). */
-export async function startFreshAllAction(_prev: Result | undefined, _fd: FormData): Promise<Result> {
+export async function startFreshAllAction(_prev: Result | undefined, fd: FormData): Promise<Result> {
   if (!(await getMaster())) return { error: "Only the administrator can do this." };
+  if (String(fd.get("confirm") ?? "").trim() !== EVERYTHING) return { error: `Nothing was deleted. To confirm, type ${EVERYTHING} exactly.` };
   try {
     for (const company of listCompanies()) await clearCompanyData(company);
   } catch (e) {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { backupNowAction, restoreBackupAction } from "@/lib/actions/backup-actions";
 import type { BackupInfo } from "@/lib/backup";
 
@@ -23,6 +24,7 @@ export default function BackupPanel({ backups, folder }: { backups: BackupInfo[]
             {nowPending ? "Backing up…" : "Back up now"}
           </button>
         </form>
+        <RestoreFromFile />
         <p className="flex-1 text-sm text-neutral-600">
           This company&apos;s data lives only on this PC. A copy is made automatically the first time it is opened each day. To be safe against a lost or broken PC,
           copy the folder below to a USB stick or OneDrive now and then.
@@ -56,6 +58,56 @@ export default function BackupPanel({ backups, folder }: { backups: BackupInfo[]
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/** Restore from a backup file saved on the computer (for example the one handed over by "Start fresh"). */
+function RestoreFromFile() {
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [state, setState] = useState<Result>(undefined);
+
+  async function picked(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    if (!window.confirm(`Replace this company's current data with the backup file "${f.name}"? What is there now is backed up first, so you can go back.`)) return;
+    setBusy(true);
+    setState(undefined);
+    try {
+      const fd = new FormData();
+      fd.append("file", f);
+      const res = await fetch("/settings/backup/upload", { method: "POST", body: fd });
+      const j = (await res.json()) as { file?: string; error?: string };
+      if (!res.ok || !j.file) {
+        setState({ error: j.error || "That file could not be used." });
+        return;
+      }
+      const r = await restoreBackupAction(j.file, undefined, new FormData());
+      setState(r);
+      if (r.success) router.refresh();
+    } catch {
+      setState({ error: "That file could not be used." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <input ref={input} type="file" accept=".gz,.tgz,application/gzip" className="hidden" onChange={picked} />
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => input.current?.click()}
+        className="rounded-md border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-background disabled:opacity-60"
+      >
+        {busy ? "Restoring…" : "Restore from a file…"}
+      </button>
+      {state?.error && <span className="max-w-xs text-xs text-red-700">{state.error}</span>}
+      {state?.success && <span className="max-w-xs text-xs text-green-700">{state.message}</span>}
     </div>
   );
 }
