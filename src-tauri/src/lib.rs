@@ -62,12 +62,15 @@ fn start_server(app: &tauri::AppHandle) -> Result<(Child, u16), String> {
   cmd
     .arg("server.js")
     .current_dir(&server_dir)
-    .stdin(Stdio::null())
+    // A pipe the app keeps open to the server. Quitting closes it, which the server takes as "shut down properly now"
+    // (it closes every company database before exiting). Killing the server instead can leave a database damaged.
+    .stdin(Stdio::piped())
     .stdout(Stdio::from(log))
     .stderr(Stdio::from(log_err))
     .env("PORT", port.to_string())
     .env("HOSTNAME", "127.0.0.1")
     .env("NODE_ENV", "production")
+    .env("ACCOUNTS_SHUTDOWN_ON_STDIN_CLOSE", "1")
     .env("ACCOUNTS_DATA_DIR", &data_dir)
     .env("ACCOUNTS_RESOURCES_DIR", &resources)
     .env("AUTH_SECRET", auth_secret(&data_dir));
@@ -146,7 +149,20 @@ pub fn run() {
     if let RunEvent::Exit = event {
       if let Some(server) = handle.try_state::<Server>() {
         if let Some(mut child) = server.0.lock().unwrap().take() {
-          let _ = child.kill();
+          // Close the pipe to the server's input: it closes every company database properly and exits by itself.
+          drop(child.stdin.take());
+          let deadline = Instant::now() + Duration::from_secs(25);
+          loop {
+            match child.try_wait() {
+              Ok(Some(_)) => break,
+              Ok(None) if Instant::now() < deadline => sleep(Duration::from_millis(100)),
+              // still running after 25 seconds (or the check failed): only now is it stopped by force
+              _ => {
+                let _ = child.kill();
+                break;
+              }
+            }
+          }
         }
       }
     }
