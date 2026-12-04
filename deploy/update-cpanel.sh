@@ -58,6 +58,12 @@ npm ci --no-audit --no-fund
 node scripts/prepare-server.mjs
 [ -f "$NEW/server-bundle/server/server.js" ] || die "The build did not produce server-bundle/server/server.js. The live version is untouched."
 
+# The bundle is renamed in a moment: it must not contain a link to an absolute path (it would break after the swap).
+abs_links=$(find "$NEW/server-bundle" -type l -lname '/*' 2>/dev/null | head -3 || true)
+[ -z "$abs_links" ] || die "The build contains links to absolute paths (they would break after the swap):
+$abs_links
+The live version is untouched."
+
 echo "== Swapping in the new version"
 cd "$HOME"
 rm -rf "$PREV"
@@ -65,7 +71,10 @@ mv "$APP" "$PREV"
 mv "$NEW" "$APP"
 
 echo "== Restarting (clean stop, then systemd starts the new version)"
-if restart_app && curl -fsS --max-time 10 "http://127.0.0.1:$PORT/manifest.webmanifest" >/dev/null 2>&1; then
+# "healthz" alone does not open a database: also open a company's own sign-in page, which does (and fails if the build is broken).
+slug=$(ls "$HOME/accounts-data/companies" 2>/dev/null | head -1 || true)
+company_page_ok() { [ -z "$slug" ] || curl -fsS --max-time 60 -o /dev/null -H "Cookie: company=$slug" "http://127.0.0.1:$PORT/login"; }
+if restart_app && curl -fsS --max-time 10 "http://127.0.0.1:$PORT/manifest.webmanifest" >/dev/null 2>&1 && company_page_ok; then
   echo "Live: $(node -p "require('$APP/package.json').version") answering on 127.0.0.1:$PORT"
   curl -fsS --max-time 20 -o /dev/null -w "Public https://$DOMAIN/healthz -> %{http_code}\n" "https://$DOMAIN/healthz" || echo "(public address did not answer from here; check it in the browser)"
   rm -f "$TAR"
