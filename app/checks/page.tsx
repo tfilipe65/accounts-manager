@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getChecks } from "@/lib/actions/checks-actions";
 import { getEffectiveReportingYear } from "@/lib/reporting-year";
 import { formatMoney as fmt } from "@/lib/formatters";
@@ -61,6 +62,11 @@ export default async function ChecksPage() {
                     <td className={`px-4 py-2 text-right font-semibold ${ok ? "" : "text-credit"}`}>{ok ? "—" : fmt(r.difference)}</td>
                     <td className="px-4 py-2 text-right">
                       <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${ok ? BADGE.ok : BADGE.error}`}>{ok ? "Agrees" : "Differs"}</span>
+                      <div className="mt-1">
+                        <Link href={r.href} className={`text-xs hover:underline ${ok ? "text-neutral-500" : "font-semibold text-primary"}`}>
+                          {r.hrefLabel} &rarr;
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -83,11 +89,18 @@ export default async function ChecksPage() {
               </div>
               <p className="mt-1 text-sm text-neutral-600">{d.detail}</p>
               {d.examples.length > 0 && (
-                <ul className="mt-2 list-disc pl-5 text-xs text-neutral-700">
-                  {d.examples.map((e) => (
-                    <li key={e}>{e}</li>
+                <ul className="mt-2 flex flex-col gap-1 text-xs text-neutral-700">
+                  {d.examples.map((e, i) => (
+                    <li key={`${e.label}-${i}`} className="flex flex-wrap items-center gap-x-3">
+                      <span>{e.label}</span>
+                      {e.href && (
+                        <Link href={e.href} className="rounded border border-primary px-2 py-0.5 text-[11px] font-semibold text-primary hover:bg-background">
+                          Open &rarr;
+                        </Link>
+                      )}
+                    </li>
                   ))}
-                  {d.count > d.examples.length && <li className="list-none text-neutral-500">…and {d.count - d.examples.length} more</li>}
+                  {d.count > d.examples.length && <li className="text-neutral-500">…and {d.count - d.examples.length} more</li>}
                 </ul>
               )}
             </div>

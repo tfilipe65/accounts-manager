@@ -17,20 +17,22 @@ import { getStatement } from "@/lib/actions/pl-actions";
 import { reportingYearCutoffDate } from "@/lib/reporting-year-utils";
 import { sum } from "@/lib/pl-structure";
 
-export type Reconciliation = { label: string; left: number; leftLabel: string; right: number; rightLabel: string; difference: number; note?: string };
-export type DataCheck = { key: string; title: string; status: "ok" | "warn" | "error"; count: number; detail: string; examples: string[] };
+export type Reconciliation = { label: string; left: number; leftLabel: string; right: number; rightLabel: string; difference: number; note?: string; href: string; hrefLabel: string };
+// Every example says what it is and where to go to deal with it (the entry itself, or the page that lists it).
+export type CheckExample = { label: string; href: string | null };
+export type DataCheck = { key: string; title: string; status: "ok" | "warn" | "error"; count: number; detail: string; examples: CheckExample[] };
 
 export type ChecksResult = { year: number; reconciliations: Reconciliation[]; dataChecks: DataCheck[]; problems: number };
 
 async function dataCheck(key: string, title: string, severity: "warn" | "error", okText: string, badText: string, sql: string, params: unknown[] = []): Promise<DataCheck> {
-  const rows = await query<{ label: string }>(sql, params);
+  const rows = await query<{ label: string; href: string | null }>(sql, params);
   return {
     key,
     title,
     status: rows.length === 0 ? "ok" : severity,
     count: rows.length,
     detail: rows.length === 0 ? okText : badText,
-    examples: rows.slice(0, 8).map((r) => r.label),
+    examples: rows.slice(0, 25).map((r) => ({ label: r.label, href: r.href })),
   };
 }
 
@@ -56,6 +58,8 @@ export async function getChecks(year: number): Promise<ChecksResult> {
     right: tb.totalCredit,
     rightLabel: "Total credits",
     difference: tb.totalDebit - tb.totalCredit,
+    href: Math.abs(tb.totalDebit - tb.totalCredit) >= 0.005 ? "/balance-guard" : "/trial-balance",
+    hrefLabel: Math.abs(tb.totalDebit - tb.totalCredit) >= 0.005 ? "Find and fix it" : "Open the trial balance",
   });
 
   reconciliations.push({
@@ -65,6 +69,8 @@ export async function getChecks(year: number): Promise<ChecksResult> {
     right: bs.totalLiabilitiesAndEquity,
     rightLabel: "Liabilities + equity",
     difference: bs.difference,
+    href: Math.abs(bs.difference) >= 0.005 ? "/balance-guard" : "/balance-sheet",
+    hrefLabel: Math.abs(bs.difference) >= 0.005 ? "Find and fix it" : "Open the balance sheet",
   });
 
   for (const b of banks) {
@@ -77,6 +83,8 @@ export async function getChecks(year: number): Promise<ChecksResult> {
       right: ledger,
       rightLabel: `Ledger account ${b.account_no}`,
       difference: b.balance - ledger,
+      href: `/banking?account=${b.key}`,
+      hrefLabel: "Open this account",
     });
   }
 
@@ -89,6 +97,8 @@ export async function getChecks(year: number): Promise<ChecksResult> {
     right: netFromTrialBalance,
     rightLabel: "Trial balance movement",
     difference: sum(statement.netIncome) - netFromTrialBalance,
+    href: Math.abs(sum(statement.netIncome) - netFromTrialBalance) >= 0.005 ? "/balance-guard" : "/profit-and-loss",
+    hrefLabel: Math.abs(sum(statement.netIncome) - netFromTrialBalance) >= 0.005 ? "Find and fix it" : "Open Profit & Loss",
     note: "Invoices dated before the opening balances are inside those balances, so they are not in the trial balance. For the first year that can explain a difference.",
   });
 
@@ -100,7 +110,7 @@ export async function getChecks(year: number): Promise<ChecksResult> {
       "error",
       "No sales invoice is overpaid.",
       "These invoices have received more than their total. Check for a duplicated payment or a wrong invoice link.",
-      `SELECT si.invoice_number || ' (' || c.name || ') paid ' || ROUND(pt.paid::numeric, 2) || ' of ' || ROUND(lt.gross::numeric, 2) AS label
+      `SELECT si.invoice_number || ' (' || c.name || ') paid ' || ROUND(pt.paid::numeric, 2) || ' of ' || ROUND(lt.gross::numeric, 2) AS label, '/income/' || si.id AS href
        FROM sales_invoices si JOIN customers c ON c.id = si.customer_id
        JOIN (SELECT sales_invoice_id, SUM(quantity * price_ex_vat * (1 - discount_perc) * (1 + vat_perc)) AS gross FROM sales_invoice_lines GROUP BY 1) lt ON lt.sales_invoice_id = si.id
        JOIN (SELECT sales_invoice_id, SUM(amount) AS paid FROM sales_invoice_settlements GROUP BY 1) pt ON pt.sales_invoice_id = si.id
@@ -112,7 +122,7 @@ export async function getChecks(year: number): Promise<ChecksResult> {
       "error",
       "No purchase invoice is overpaid.",
       "These invoices have been paid more than their total. Check for a duplicated payment or a wrong invoice link.",
-      `SELECT pi.invoice_number || ' (' || s.name || ') paid ' || ROUND(pt.paid::numeric, 2) || ' of ' || ROUND(lt.gross::numeric, 2) AS label
+      `SELECT pi.invoice_number || ' (' || s.name || ') paid ' || ROUND(pt.paid::numeric, 2) || ' of ' || ROUND(lt.gross::numeric, 2) AS label, '/expense/' || pi.id AS href
        FROM purchase_invoices pi JOIN suppliers s ON s.id = pi.supplier_id
        JOIN (SELECT purchase_invoice_id, SUM(amount_inc_vat) AS gross FROM purchase_invoice_lines GROUP BY 1) lt ON lt.purchase_invoice_id = pi.id
        JOIN (SELECT purchase_invoice_id, SUM(amount) AS paid FROM purchase_invoice_settlements GROUP BY 1) pt ON pt.purchase_invoice_id = pi.id
@@ -124,9 +134,9 @@ export async function getChecks(year: number): Promise<ChecksResult> {
       "error",
       "Every invoice has at least one line.",
       "These invoices have a header but no lines, so they count for nothing. Add the lines or delete the invoice.",
-      `SELECT 'Sales ' || si.invoice_number AS label FROM sales_invoices si WHERE NOT EXISTS (SELECT 1 FROM sales_invoice_lines l WHERE l.sales_invoice_id = si.id)
+      `SELECT 'Sales ' || si.invoice_number AS label, '/income/' || si.id AS href FROM sales_invoices si WHERE NOT EXISTS (SELECT 1 FROM sales_invoice_lines l WHERE l.sales_invoice_id = si.id)
        UNION ALL
-       SELECT 'Purchase ' || pi.invoice_number FROM purchase_invoices pi WHERE NOT EXISTS (SELECT 1 FROM purchase_invoice_lines l WHERE l.purchase_invoice_id = pi.id)`
+       SELECT 'Purchase ' || pi.invoice_number, '/expense/' || pi.id FROM purchase_invoices pi WHERE NOT EXISTS (SELECT 1 FROM purchase_invoice_lines l WHERE l.purchase_invoice_id = pi.id)`
     ),
     dataCheck(
       "income-account",
@@ -134,7 +144,7 @@ export async function getChecks(year: number): Promise<ChecksResult> {
       "warn",
       "All sales lines are booked to income accounts.",
       "These sales lines post to an account that is not an income account, so they will not show as revenue.",
-      `SELECT si.invoice_number || ' line ' || sil.line_no || ' -> account ' || sil.account_no AS label
+      `SELECT si.invoice_number || ' line ' || sil.line_no || ' -> account ' || sil.account_no AS label, '/income/' || si.id AS href
        FROM sales_invoice_lines sil JOIN sales_invoices si ON si.id = sil.sales_invoice_id
        JOIN accounts a ON a.account_no = sil.account_no JOIN account_subgroups sg ON sg.subgroup_no = a.subgroup_no
        WHERE sg.group_no <> 1 AND si.doc_type <> 'Proforma' ORDER BY si.date DESC`
@@ -145,7 +155,7 @@ export async function getChecks(year: number): Promise<ChecksResult> {
       "warn",
       "No bank account or cash box is below zero.",
       "These accounts show a negative balance. For a bank account that may be an overdraft; for petty cash it usually means a missing entry.",
-      `SELECT ba.name || ' ' || ROUND(bal.balance::numeric, 2) AS label FROM bank_accounts ba
+      `SELECT ba.name || ' ' || ROUND(bal.balance::numeric, 2) AS label, '/banking?account=' || ba.key AS href FROM bank_accounts ba
        JOIN (SELECT ba2.id,
                     COALESCE((SELECT SUM(debit - credit) FROM opening_balances ob WHERE ob.account_no = ba2.account_no), 0)
                   + COALESCE((SELECT SUM(in_amount + in_vat - out_amount - out_vat) FROM bank_transactions bt WHERE bt.bank_account_id = ba2.id), 0) AS balance
@@ -158,7 +168,7 @@ export async function getChecks(year: number): Promise<ChecksResult> {
       "error",
       "Every transfer has both sides and they agree.",
       "These transfers have only one side or the two sides differ. Delete the transfer and enter it again.",
-      `SELECT 'Transfer ' || LEFT(transfer_id, 8) || ' (' || COUNT(*) || ' lines)' AS label FROM bank_transactions
+      `SELECT 'Transfer ' || LEFT(transfer_id, 8) || ' (' || COUNT(*) || ' lines)' AS label, '/banking/' || MIN(id) AS href FROM bank_transactions
        WHERE transfer_id IS NOT NULL GROUP BY transfer_id
        HAVING COUNT(*) <> 2 OR ABS(SUM(in_amount + in_vat - out_amount - out_vat)) > 0.005`
     ),
@@ -168,9 +178,9 @@ export async function getChecks(year: number): Promise<ChecksResult> {
       "warn",
       "Nothing is dated in the future.",
       "These entries are dated after today. That is often a typo in the year.",
-      `SELECT 'Bank ' || payment_date || ' ' || COALESCE(description, '') AS label FROM bank_transactions WHERE payment_date > $1::date
-       UNION ALL SELECT 'Sales ' || invoice_number || ' ' || date FROM sales_invoices WHERE date > $1::date
-       UNION ALL SELECT 'Purchase ' || invoice_number || ' ' || date FROM purchase_invoices WHERE date > $1::date`,
+      `SELECT 'Bank ' || payment_date || ' ' || COALESCE(description, '') AS label, CASE WHEN split_id IS NOT NULL THEN '/banking/split/' || split_id ELSE '/banking/' || id END AS href FROM bank_transactions WHERE payment_date > $1::date
+       UNION ALL SELECT 'Sales ' || invoice_number || ' ' || date, '/income/' || id FROM sales_invoices WHERE date > $1::date
+       UNION ALL SELECT 'Purchase ' || invoice_number || ' ' || date, '/expense/' || id FROM purchase_invoices WHERE date > $1::date`,
       [today]
     ),
     dataCheck(
@@ -179,7 +189,7 @@ export async function getChecks(year: number): Promise<ChecksResult> {
       "warn",
       "Everything older than 60 days has been matched with a statement.",
       "These bank lines are over 60 days old and still not ticked as matched. Either tick them or look for a missing statement line.",
-      `SELECT ba.name || ' ' || bt.payment_date || ' ' || COALESCE(bt.description, '') AS label
+      `SELECT ba.name || ' ' || bt.payment_date || ' ' || COALESCE(bt.description, '') AS label, '/banking/reconcile?account=' || ba.key AS href
        FROM bank_transactions bt JOIN bank_accounts ba ON ba.id = bt.bank_account_id
        WHERE NOT bt.reconciled AND bt.payment_date < $1::date - 60
          AND EXISTS (SELECT 1 FROM bank_transactions r WHERE r.bank_account_id = bt.bank_account_id AND r.reconciled)
@@ -192,7 +202,7 @@ export async function getChecks(year: number): Promise<ChecksResult> {
       "warn",
       "Every payroll payment names an employee.",
       "These bank entries are booked to a payroll account but do not say which employee they were for.",
-      `SELECT bt.payment_date || ' ' || COALESCE(bt.description, '') || ' (' || a.name || ')' AS label
+      `SELECT bt.payment_date || ' ' || COALESCE(bt.description, '') || ' (' || a.name || ')' AS label, CASE WHEN bt.split_id IS NOT NULL THEN '/banking/split/' || bt.split_id ELSE '/banking/' || bt.id END AS href
        FROM bank_transactions bt JOIN accounts a ON a.account_no = bt.account_no
        WHERE (a.role IN ('wages_direct', 'wages_office') OR a.name ILIKE '%wage%' OR a.name ILIKE '%salar%') AND bt.employee_id IS NULL AND bt.transfer_id IS NULL ORDER BY bt.payment_date DESC LIMIT 200`
     ),
