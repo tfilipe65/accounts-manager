@@ -8,7 +8,15 @@ const PUBLIC_PATHS = ["/login", "/companies"];
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  if (pathname.startsWith("/_next") || pathname.startsWith("/favicon") || pathname === "/healthz") {
+  // The browser fetches these before anyone signs in (no cookie), so they must be open: the app manifest, its icons, the service worker.
+  if (
+    pathname.startsWith("/_next") ||
+    pathname.startsWith("/favicon") ||
+    pathname === "/healthz" ||
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/sw.js" ||
+    pathname.startsWith("/icons/")
+  ) {
     return NextResponse.next();
   }
 

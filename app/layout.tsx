@@ -8,6 +8,7 @@ import { getLabels } from "@/lib/labels";
 import Nav from "@/components/Nav";
 import Splash from "@/components/Splash";
 import PrintHeader from "@/components/PrintHeader";
+import PwaRegister from "@/components/PwaRegister";
 import BalanceGuardBanner from "@/components/BalanceGuardBanner";
 import { TaxLabelProvider } from "@/components/TaxLabel";
 import NoAccessPage from "@/app/no-access/page";
@@ -36,6 +37,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="en" className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full bg-background text-foreground" style={{ fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif" }}>
+        <PwaRegister />
         {/* Already shown in this window: hide the splash before the first paint, so a reload does not flash it. */}
         <script dangerouslySetInnerHTML={{ __html: `try{if(sessionStorage.getItem("accounts-manager.splash-seen")==="1")document.documentElement.setAttribute("data-splash-seen","")}catch(e){}` }} />
         <Splash />
