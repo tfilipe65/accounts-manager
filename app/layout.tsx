@@ -3,15 +3,13 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSession, getAllowedSections } from "@/lib/auth";
 import { getCurrentCompany } from "@/lib/current-company";
-import { sectionForPath, isAdminOnlySection } from "@/lib/sections";
 import { getLabels } from "@/lib/labels";
 import Nav from "@/components/Nav";
 import Splash from "@/components/Splash";
 import PrintHeader from "@/components/PrintHeader";
-import PwaRegister from "@/components/PwaRegister";
 import BalanceGuardBanner from "@/components/BalanceGuardBanner";
+import PwaRegister from "@/components/PwaRegister";
 import { TaxLabelProvider } from "@/components/TaxLabel";
-import NoAccessPage from "@/app/no-access/page";
 
 export const metadata = {
   title: "Accounts Manager",
@@ -31,9 +29,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const allowed = session ? await getAllowedSections(session) : null;
   if (session?.mustChangePassword && !pathname.startsWith("/account")) redirect("/account");
   const labels = session ? await getLabels() : { client: "Clients", project: "Projects", tax: "IVA" as const };
-  const section = sectionForPath(pathname);
-  const denied =
-    !!session && !!section && ((!!allowed && !allowed.includes(section)) || (session.role !== "ADMIN" && isAdminOnlySection(section)));
   return (
     <html lang="en" className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full bg-background text-foreground" style={{ fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif" }}>
@@ -66,9 +61,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               <tbody>
                 <tr>
                   <td>
-                    {!denied && <PrintHeader />}
-                    {!denied && !pathname.startsWith("/balance-guard") && <BalanceGuardBanner />}
-                    <div className="app-main mx-auto max-w-[1800px]">{denied ? <NoAccessPage /> : children}</div>
+                    <PrintHeader />
+                    {!pathname.startsWith("/balance-guard") && <BalanceGuardBanner />}
+                    {/* Who may open which area is checked per area (each area folder's layout.tsx -> components/SectionGate.tsx),
+                        not here: this layout is not re-run when you click from one page to another. */}
+                    <div className="app-main mx-auto max-w-[1800px]">{children}</div>
                   </td>
                 </tr>
               </tbody>

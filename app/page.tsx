@@ -1,7 +1,9 @@
 import { taxify, type TaxLabel } from "@/lib/tax-label";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { getSession } from "@/lib/auth";
+import { getSession, getAllowedSections } from "@/lib/auth";
+import { SECTIONS } from "@/lib/sections";
+import NoAccessPage from "@/app/no-access/page";
 import { getDashboard, type BucketTotal, type KeyFigures, type Ranked } from "@/lib/actions/dashboard-actions";
 import { getEffectiveReportingYear } from "@/lib/reporting-year";
 import { getLabels } from "@/lib/labels";
@@ -217,6 +219,13 @@ export default async function DashboardPage() {
   const tx = (s: string) => taxify(s, taxLabel);
   const session = await getSession();
   if (!session) redirect("/login");
+  // Signing in opens the Dashboard. A user who may not see it goes straight to the first page they may: no dead end.
+  const allowed = await getAllowedSections(session);
+  if (allowed && !allowed.includes("dashboard")) {
+    const first = SECTIONS.find((s) => !s.adminOnly && allowed.includes(s.key));
+    if (first) redirect(first.href);
+    return <NoAccessPage />;
+  }
   const effectiveYear = await getEffectiveReportingYear();
   const [d, labels] = await Promise.all([getDashboard(effectiveYear), getLabels()]);
 
