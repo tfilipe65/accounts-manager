@@ -22,6 +22,8 @@ export type Metric = {
   unavailable: string;
   /** What to do about it; shown when the figure is amber or red. */
   advice: string[];
+  /** One sentence about THIS figure (why it is amber or red), shown above the advice. */
+  note?: string;
 };
 
 export type MetricInputs = {
@@ -117,12 +119,7 @@ const ADVICE: Record<string, string[]> = {
     "Offer a small early-payment discount, or charge late-payment interest as the law allows, and tell clients that you will.",
     "Stop work for clients who are far overdue and review whether to keep supplying them.",
   ],
-  dpo: [
-    "If this is lower than your days sales outstanding, you are paying suppliers before clients pay you: ask for longer supplier terms (45 or 60 days) on your biggest suppliers.",
-    "Pay on the due date, not the day the invoice arrives; pay in one weekly run so you are not tied to every invoice.",
-    "Combine this with faster collection (see Days sales outstanding): the gap between the two figures is the cash you are lending to your clients.",
-    "If the figure is far beyond your suppliers' terms, catch up on the oldest bills now and agree a plan: late fees, lost discounts and refused credit cost more than the cash is worth.",
-  ],
+  // dpo: built in computeMetrics, because the right advice depends on which way the figure is off
 };
 
 const ratio = (num: number, den: number): number | null => (Math.abs(den) < 0.005 ? null : num / den);
@@ -142,8 +139,9 @@ export function computeMetrics(i: MetricInputs): Metric[] {
     status: MetricStatus,
     formula: string,
     explanation: string,
-    unavailable: string
-  ): Metric => ({ key, group, label, value, format, status, formula, explanation, unavailable, advice: ADVICE[key] ?? [] });
+    unavailable: string,
+    own?: { note: string; advice: string[] }
+  ): Metric => ({ key, group, label, value, format, status, formula, explanation, unavailable, advice: own?.advice ?? ADVICE[key] ?? [], note: own?.note });
 
   const rate = (v: number | null, good: (v: number) => boolean, watch: (v: number) => boolean): MetricStatus =>
     v == null ? null : good(v) ? "good" : watch(v) ? "watch" : "bad";
@@ -167,6 +165,28 @@ export function computeMetrics(i: MetricInputs): Metric[] {
   const dpoStatus: MetricStatus =
     dpo == null ? null : dpo > i.paymentTermDays + 45 ? "watch" : dpo >= benchmark ? "good" : dpo >= benchmark - 10 ? "watch" : "bad";
   const inventoryTurnover = i.inventory > 0.005 ? ratio(annualCostOfSales, i.inventory) : null;
+  // The two ways "days expenses outstanding" can be flagged need different advice.
+  const dpoLimit = i.paymentTermDays + 45;
+  const dpoOwn: { note: string; advice: string[] } | undefined =
+    dpo == null || (dpoStatus !== "watch" && dpoStatus !== "bad")
+      ? undefined
+      : dpo > dpoLimit
+        ? {
+            note: `You pay suppliers about ${Math.round(dpo)} days after they invoice${dso != null ? `, ${Math.round(dpo - dso)} days slower than clients pay you, which helps your cash` : ""}. It is flagged only because it is more than ${dpoLimit} days (your payment terms of ${i.paymentTermDays} plus 45), which is longer than suppliers normally allow.`,
+            advice: [
+              "List the supplier invoices that have been open for a year or more and ask those suppliers for a statement: some may already be paid but not linked to the invoice, and these push the figure up without being real late payment.",
+              "Catch up on the oldest bills first and agree a plan with any supplier you really are late with: late fees, lost discounts and refused credit cost more than the cash is worth.",
+              "Keep the benefit of paying after you collect, but inside the supplier's terms: pay on the due date in one weekly run.",
+            ],
+          }
+        : {
+            note: `You pay suppliers about ${Math.round(dpo)} days after they invoice but clients take ${Math.round(dso ?? i.paymentTermDays)} days to pay you, so you are paying out before you collect and financing your clients from your own cash.`,
+            advice: [
+              "Ask for longer supplier terms (45 or 60 days) on your biggest suppliers.",
+              "Pay on the due date, not the day the invoice arrives; pay in one weekly run so you are not tied to every invoice.",
+              "Collect faster (see Days sales outstanding): the gap between the two figures is the cash you are lending to your clients.",
+            ],
+          };
 
   return [
     m("current-ratio", "Liquidity", "Current ratio", currentRatio, "ratio", rate(currentRatio, (v) => v >= 1.5, (v) => v >= 1),
@@ -223,8 +243,8 @@ export function computeMetrics(i: MetricInputs): Metric[] {
       "No sales invoiced yet."),
     m("dpo", "Activity", "Days expenses outstanding", dpo, "days", dpoStatus,
       "Unpaid supplier invoices ÷ purchases invoiced (incl. IVA) × days elapsed",
-      "The average number of days it takes you to pay suppliers. Compare it with days sales outstanding: when this figure is higher, clients pay you before you have to pay suppliers, so supplier credit funds the gap and cash stays in the bank (favourable). When it is lower, you pay out before you collect and are financing your clients from your own cash. It is flagged as a watch point if it runs far beyond your payment terms, because that risks late fees, lost discounts and strained supplier relationships.",
-      "No purchases invoiced yet."),
+      "The average number of days it takes you to pay suppliers. Compare it with days sales outstanding: when this figure is higher, clients pay you before you have to pay suppliers, so supplier credit funds the gap and cash stays in the bank (favourable). When it is lower, you pay out before you collect and are financing your clients from your own cash. Separately, it is flagged \"Watch\" when it is more than 45 days beyond your payment terms, because suppliers rarely allow that and it risks late fees, lost discounts and strained relationships. The figure also includes any old supplier invoices that are open in the books, even if they were in fact paid.",
+      "No purchases invoiced yet.", dpoOwn),
     m("inventory-turnover", "Activity", "Inventory turnover", inventoryTurnover, "ratio", null,
       "Cost of sales (annualised) ÷ stock",
       "How many times a year the stock is used up and replaced. Higher means stock moves quickly; a low figure means money is tied up in stock that sells slowly. Shown only for businesses that carry stock.",

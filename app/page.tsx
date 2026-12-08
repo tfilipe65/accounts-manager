@@ -100,6 +100,7 @@ function MetricCard({ m, tax }: { m: Metric; tax: TaxLabel }) {
         {m.value == null && m.unavailable && <p className="text-neutral-500">{m.unavailable}</p>}
         {m.value != null && (m.status === "watch" || m.status === "bad") && m.advice.length > 0 && (
           <div className={`rounded border px-2 py-2 ${m.status === "bad" ? "border-red-200 bg-red-50" : "border-amber-200 bg-amber-50"}`}>
+            {m.note && <p className="mb-1.5 text-neutral-800">{m.note}</p>}
             <p className={`mb-1 font-semibold ${m.status === "bad" ? "text-red-800" : "text-amber-800"}`}>How to improve it</p>
             <ul className="list-disc space-y-1 pl-4 text-neutral-700">
               {m.advice.map((a) => (
