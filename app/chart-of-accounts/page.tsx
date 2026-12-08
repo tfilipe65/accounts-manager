@@ -113,8 +113,16 @@ export default async function ChartOfAccountsPage() {
                     <tbody>
                       {rows.map((a) => (
                         <tr key={a.account_no} className="hover:bg-background">
-                          <td className="w-20 py-1 font-mono text-neutral-500">{a.account_no}</td>
-                          <td className="py-1">{a.name}</td>
+                          <td className="w-20 py-1 font-mono text-neutral-500">
+                            <Link href={`/chart-of-accounts/${a.account_no}/activity`} className="hover:text-primary hover:underline">
+                              {a.account_no}
+                            </Link>
+                          </td>
+                          <td className="py-1">
+                            <Link href={`/chart-of-accounts/${a.account_no}/activity`} className="hover:text-primary hover:underline" title="See what is in this account">
+                              {a.name}
+                            </Link>
+                          </td>
                           <td className="w-24 py-1 text-right">
                             {a.is_reserved && (
                               <span className="rounded-full bg-accent/20 px-2 py-0.5 text-xs text-accent">reserved</span>
