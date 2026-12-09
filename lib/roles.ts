@@ -34,3 +34,10 @@ export async function cashSubgroupNo(tx?: Queryable): Promise<number> {
   if (!row) throw new Error('The chart of accounts has no subgroup with the role "cash".');
   return row.subgroup_no;
 }
+
+/** The subgroup that holds credit cards: the short-term borrowings. A chart without one falls back to the cash and bank subgroup. */
+export async function cardSubgroupNo(tx?: Queryable): Promise<number> {
+  const sql = "SELECT subgroup_no FROM account_subgroups WHERE role = 'short_term_debt' ORDER BY subgroup_no LIMIT 1";
+  const row = tx ? (await tx.query<{ subgroup_no: number }>(sql)).rows[0] : await queryOne<{ subgroup_no: number }>(sql);
+  return row ? row.subgroup_no : cashSubgroupNo(tx);
+}

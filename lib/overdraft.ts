@@ -1,5 +1,6 @@
 // A bank account cannot be taken below zero, with one exception: the main current account (the first bank account)
 // may go as far below zero as the overdraft recorded in Settings. Petty cash and every other account never can.
+// A credit card is the opposite: it is meant to run below zero (the balance is what is owed), so it is never checked.
 //
 // The rule is checked after every write that moves money in or out of an account, inside the same transaction, so a
 // refused entry leaves nothing behind. It looks at the balance at the end of every day (so a back-dated payment, an edit,
@@ -40,13 +41,15 @@ function balanceOn(series: Point[], date: string): number {
 }
 
 export async function guardOverdraft<T>(client: Queryable, bankAccountIds: (number | null | undefined)[], run: () => Promise<T>): Promise<T> {
-  const ids = Array.from(new Set(bankAccountIds.filter((x): x is number => x != null)));
+  const candidates = Array.from(new Set(bankAccountIds.filter((x): x is number => x != null)));
+  const cards = new Set((await client.query<{ id: number }>("SELECT id FROM bank_accounts WHERE is_credit_card")).rows.map((r) => r.id));
+  const ids = candidates.filter((id) => !cards.has(id));
   const before = new Map<number, Point[]>();
   for (const id of ids) before.set(id, await dailyBalances(client, id));
   const result = await run();
   if (ids.length === 0) return result;
 
-  const main = (await client.query<{ id: number }>("SELECT id FROM bank_accounts WHERE NOT is_cash ORDER BY id LIMIT 1")).rows[0]?.id ?? null;
+  const main = (await client.query<{ id: number }>("SELECT id FROM bank_accounts WHERE NOT is_cash AND NOT is_credit_card ORDER BY id LIMIT 1")).rows[0]?.id ?? null;
   const limit = Number((await client.query<{ overdraft_limit: string }>("SELECT overdraft_limit FROM app_settings WHERE id = 1")).rows[0]?.overdraft_limit ?? 0);
   for (const id of ids) {
     const after = await dailyBalances(client, id);

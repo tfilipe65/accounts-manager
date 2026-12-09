@@ -26,6 +26,8 @@ export type BankAccountSummary = {
   bank_name: string | null;
   iban: string | null;
   is_cash: boolean;
+  /** A credit card: runs below zero; the balance is what is owed. */
+  is_credit_card: boolean;
   active: boolean;
   opening_balance: number;
   balance: number;
@@ -47,13 +49,14 @@ export async function listBankAccounts(asOfDate?: string, includeInactive = fals
     bank_name: string | null;
     iban: string | null;
     is_cash: boolean;
+    is_credit_card: boolean;
     active: boolean;
     opening: string;
     moved: string;
     unreconciled: string;
   }>(
     `
-    SELECT ba.id, ba.key, ba.name, ba.account_no, ba.bank_name, ba.iban, ba.is_cash, ba.active,
+    SELECT ba.id, ba.key, ba.name, ba.account_no, ba.bank_name, ba.iban, ba.is_cash, ba.is_credit_card, ba.active,
            COALESCE(ob.opening, 0) AS opening,
            COALESCE(bt.moved, 0) AS moved,
            COALESCE(bt.unreconciled, 0) AS unreconciled
@@ -69,7 +72,7 @@ export async function listBankAccounts(asOfDate?: string, includeInactive = fals
       FROM bank_transactions WHERE $1::date IS NULL OR payment_date <= $1::date GROUP BY bank_account_id
     ) bt ON bt.bank_account_id = ba.id
     WHERE $2::boolean OR ba.active
-    ORDER BY ba.is_cash, ba.id
+    ORDER BY ba.is_cash, ba.is_credit_card, ba.id
   `,
     [cutoff, includeInactive]
   );
@@ -84,6 +87,7 @@ export async function listBankAccounts(asOfDate?: string, includeInactive = fals
       bank_name: r.bank_name,
       iban: r.iban,
       is_cash: r.is_cash,
+      is_credit_card: r.is_credit_card,
       active: r.active,
       opening_balance: opening,
       balance: opening + moved,

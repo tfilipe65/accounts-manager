@@ -160,7 +160,7 @@ export async function getChecks(year: number): Promise<ChecksResult> {
                     COALESCE((SELECT SUM(debit - credit) FROM opening_balances ob WHERE ob.account_no = ba2.account_no), 0)
                   + COALESCE((SELECT SUM(in_amount + in_vat - out_amount - out_vat) FROM bank_transactions bt WHERE bt.bank_account_id = ba2.id), 0) AS balance
              FROM bank_accounts ba2) bal ON bal.id = ba.id
-       WHERE ba.active AND bal.balance < -0.005`
+       WHERE ba.active AND NOT ba.is_credit_card AND bal.balance < -0.005`
     ),
     dataCheck(
       "broken-transfer",

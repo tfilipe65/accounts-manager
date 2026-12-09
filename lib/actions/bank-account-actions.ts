@@ -9,7 +9,7 @@ import { query, queryOne, withTransaction } from "@/lib/db";
 import { requireAdminForAction } from "@/lib/auth";
 import { assertYearOpen } from "@/lib/year-close";
 import { writeAudit } from "@/lib/audit";
-import { cashSubgroupNo } from "@/lib/roles";
+import { cashSubgroupNo, cardSubgroupNo } from "@/lib/roles";
 
 export type BankAccountInput = {
   name: string;
@@ -17,6 +17,8 @@ export type BankAccountInput = {
   iban: string | null;
   notes: string | null;
   is_cash: boolean;
+  /** A credit card: may run below zero (the balance is what is owed); its ledger account is a liability. Fixed when the account is created. */
+  is_credit_card?: boolean;
 };
 
 export type NewBankAccountInput = BankAccountInput & {
@@ -50,15 +52,17 @@ export async function createBankAccount(input: NewBankAccountInput): Promise<num
   }
 
   const id = await withTransaction(async (tx) => {
-    let accountNo = input.chart_account_no;
+    const isCard = !!input.is_credit_card && !input.is_cash;
+    let accountNo = isCard ? null : input.chart_account_no;
     if (accountNo != null) {
       const taken = await tx.query("SELECT 1 FROM bank_accounts WHERE account_no = $1", [accountNo]);
       if (taken.rows.length) throw new Error(`Chart account ${accountNo} is already used by another bank account.`);
       const exists = await tx.query("SELECT 1 FROM accounts WHERE account_no = $1", [accountNo]);
       if (!exists.rows.length) throw new Error(`Chart account ${accountNo} does not exist.`);
     } else {
-      // The next free number in the cash and bank subgroup (subgroup 41 gives 4101 to 4199).
-      const cashSub = await cashSubgroupNo(tx);
+      // The next free number in the cash and bank subgroup (subgroup 41 gives 4101 to 4199). A credit card is a debt, so it goes
+      // with the short-term borrowings instead (subgroup 65 gives 6501 to 6599).
+      const cashSub = isCard ? await cardSubgroupNo(tx) : await cashSubgroupNo(tx);
       const free = await tx.query<{ n: number }>(
         "SELECT n FROM generate_series($1::int * 100 + 1, $1::int * 100 + 99) n WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE account_no = n) ORDER BY n LIMIT 1",
         [cashSub]
@@ -71,16 +75,18 @@ export async function createBankAccount(input: NewBankAccountInput): Promise<num
 
     const placeholderKey = `NEW-${crypto.randomUUID()}`;
     const created = await tx.query<{ id: number }>(
-      `INSERT INTO bank_accounts (key, name, account_no, is_cash, bank_name, iban, notes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-      [placeholderKey, name, accountNo, input.is_cash, input.bank_name, input.iban, input.notes]
+      `INSERT INTO bank_accounts (key, name, account_no, is_cash, is_credit_card, bank_name, iban, notes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+      [placeholderKey, name, accountNo, input.is_cash, isCard, input.bank_name, input.iban, input.notes]
     );
     const newId = created.rows[0].id;
     await tx.query("UPDATE bank_accounts SET key = $2 WHERE id = $1", [newId, `ACC${newId}`]);
 
     if (input.opening_balance !== 0 && input.opening_counter_account_no) {
-      const amount = Math.abs(input.opening_balance);
-      const bankIsDebit = input.opening_balance > 0;
+      // For a credit card the number typed is the amount OWED, which is a negative balance on the account.
+      const balance = isCard ? -input.opening_balance : input.opening_balance;
+      const amount = Math.abs(balance);
+      const bankIsDebit = balance > 0;
       const label = `Opening balance - ${name}`;
       await tx.query(
         "INSERT INTO opening_balances (date, account_no, description, debit, credit) VALUES ($1,$2,$3,$4,$5)",
@@ -107,7 +113,7 @@ export async function updateBankAccount(id: number, input: BankAccountInput): Pr
   if (!name) throw new Error("Enter a name for the account.");
   await withTransaction(async (tx) => {
     const row = await tx.query<{ account_no: number }>(
-      `UPDATE bank_accounts SET name=$2, bank_name=$3, iban=$4, notes=$5, is_cash=$6 WHERE id=$1 RETURNING account_no`,
+      `UPDATE bank_accounts SET name=$2, bank_name=$3, iban=$4, notes=$5, is_cash=CASE WHEN is_credit_card THEN false ELSE $6 END WHERE id=$1 RETURNING account_no`,
       [id, name, input.bank_name, input.iban, input.notes, input.is_cash]
     );
     if (!row.rows[0]) throw new Error("That bank account no longer exists.");

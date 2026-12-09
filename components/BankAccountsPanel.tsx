@@ -28,7 +28,7 @@ export default function BankAccountsPanel({
 }) {
   return (
     <details className="rounded-lg border border-line bg-surface">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-primary">Manage bank accounts and cash boxes ({accounts.length})</summary>
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-primary">Manage bank accounts, credit cards and cash boxes ({accounts.length})</summary>
       <div className="flex flex-col gap-4 border-t border-line p-4">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -50,10 +50,13 @@ export default function BankAccountsPanel({
                     {a.name}
                     {a.bank_name && <div className="text-xs font-normal text-neutral-500">{a.bank_name}</div>}
                   </td>
-                  <td className="px-3 py-2">{a.is_cash ? "Cash" : "Bank"}</td>
+                  <td className="px-3 py-2">{a.is_credit_card ? "Credit card" : a.is_cash ? "Cash" : "Bank"}</td>
                   <td className="px-3 py-2">{a.account_no}</td>
                   <td className="px-3 py-2">{a.iban}</td>
-                  <td className="px-3 py-2 text-right">{fmt(a.balance)}</td>
+                  <td className="px-3 py-2 text-right">
+                    {fmt(a.balance)}
+                    {a.is_credit_card && a.balance < -0.005 && <div className="text-xs font-normal text-neutral-500">owed {fmt(-a.balance)}</div>}
+                  </td>
                   <td className="px-3 py-2">{a.active ? "Open" : "Closed"}</td>
                   <td className="px-3 py-2 text-right">
                     <ManageAccount account={a} />
@@ -84,12 +87,16 @@ function ManageAccount({ account }: { account: BankAccountSummary }) {
           <Field label="Name">
             <input name="name" defaultValue={account.name} required className="input" />
           </Field>
-          <Field label="Type">
-            <select name="kind" defaultValue={account.is_cash ? "cash" : "bank"} className="input">
-              <option value="bank">Bank account</option>
-              <option value="cash">Cash box / petty cash</option>
-            </select>
-          </Field>
+          {account.is_credit_card ? (
+            <p className="text-xs text-neutral-500">Credit card. The type cannot be changed.</p>
+          ) : (
+            <Field label="Type">
+              <select name="kind" defaultValue={account.is_cash ? "cash" : "bank"} className="input">
+                <option value="bank">Bank account</option>
+                <option value="cash">Cash box / petty cash</option>
+              </select>
+            </Field>
+          )}
           <Field label="Bank">
             <input name="bank_name" defaultValue={account.bank_name ?? ""} className="input" />
           </Field>
@@ -152,6 +159,7 @@ function AddAccount({
         <Field label="Type">
           <select name="kind" defaultValue="bank" className="input">
             <option value="bank">Bank account</option>
+            <option value="card">Credit card</option>
             <option value="cash">Cash box / petty cash</option>
           </select>
         </Field>
@@ -171,7 +179,7 @@ function AddAccount({
             ))}
           </select>
         </Field>
-        <Field label="Opening balance">
+        <Field label="Opening balance (credit card: the amount owed)">
           <input type="number" step="0.01" name="opening_balance" className="input" />
         </Field>
         <Field label="Opening date">
@@ -190,7 +198,8 @@ function AddAccount({
       </div>
       <p className="text-xs text-neutral-500">
         A new account gets its own ledger account automatically. An opening balance is booked as a balanced pair of opening entries: the bank on one side and the
-        account you choose (normally Capital) on the other.
+        account you choose (normally Capital) on the other. A credit card is allowed to run below zero (the balance is what you owe the card company); its ledger
+        account is a liability, and you pay it with a transfer from your current account.
       </p>
       {state?.error && <p className="text-sm text-red-700">{state.error}</p>}
       {state?.success && <p className="text-sm text-green-700">Account added.</p>}

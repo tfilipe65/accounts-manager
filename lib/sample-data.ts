@@ -282,7 +282,7 @@ async function generate(tx: Tx, company: Company, profile: Profile, today: strin
   const accountSet = new Set<number>((await tx.query("SELECT account_no FROM accounts")).rows.map((r) => Number(r.account_no)));
   const has = (n: number) => accountSet.has(n);
   const roleNo = async (role: string): Promise<number> => Number((await tx.query("SELECT account_no FROM accounts WHERE role = $1 ORDER BY account_no LIMIT 1", [role])).rows[0]?.account_no ?? 0);
-  const banks = (await tx.query("SELECT id, account_no, is_cash FROM bank_accounts WHERE active ORDER BY is_cash, id")).rows as { id: number; account_no: number; is_cash: boolean }[];
+  const banks = (await tx.query("SELECT id, account_no, is_cash FROM bank_accounts WHERE active AND NOT is_credit_card ORDER BY is_cash, id")).rows as { id: number; account_no: number; is_cash: boolean }[];
   const real = banks.filter((b) => !b.is_cash);
   const cash = banks.filter((b) => b.is_cash);
   if (real.length === 0) throw new Error("This company has no bank account to book the sample payments to.");

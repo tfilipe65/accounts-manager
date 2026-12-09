@@ -26,6 +26,7 @@ export async function createBankAccountFormAction(_prev: FormState, fd: FormData
       iban: str(fd, "iban"),
       notes: str(fd, "notes"),
       is_cash: fd.get("kind") === "cash",
+      is_credit_card: fd.get("kind") === "card",
       chart_account_no: fd.get("chart_account_no") ? Number(fd.get("chart_account_no")) : null,
       opening_balance: Number(fd.get("opening_balance") || 0),
       opening_date: String(fd.get("opening_date") || ""),

@@ -137,7 +137,9 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
           {active.bank_name ? ` (${active.bank_name})` : ""} &middot; account {active.account_no}
           {active.iban ? ` · ${active.iban}` : ""} &middot; opening balance {fmt(active.opening_balance)}
         </span>
-        <span className="text-lg font-semibold text-primary">Balance: {fmt(active.balance)}</span>
+        <span className="text-lg font-semibold text-primary">
+          {active.is_credit_card && active.balance < -0.005 ? `Owed: ${fmt(-active.balance)}` : `Balance: ${fmt(active.balance)}`}
+        </span>
       </div>
 
       {isAdmin && (
