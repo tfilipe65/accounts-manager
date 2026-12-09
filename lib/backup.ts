@@ -13,7 +13,7 @@ import type { Company } from "./companies";
 
 export type BackupInfo = { file: string; bytes: number; at: string };
 
-const KEEP = 40;
+const KEEP = 10;
 const NAME = /^[a-z0-9-]+_\d{4}-\d{2}-\d{2}_\d{4}[a-z-]*\.tar\.gz$/;
 
 export const backupsDir = (slug: string) => path.join(dataDir(), "backups", slug);
