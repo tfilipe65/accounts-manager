@@ -26,7 +26,9 @@ export function TransferForm({
   /** Bank-type chart accounts that are not set up as bank accounts yet (administrators only). */
   unlinked?: { account_no: number; name: string }[];
 }) {
-  const [state, action, pending] = useActionState(transferFormAction, undefined as FormState);
+  const [state, action, pendingAction] = useActionState(transferFormAction, undefined as FormState);
+  const [submitting, startSubmit] = useTransition();
+  const pending = pendingAction || submitting;
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (state?.success) formRef.current?.reset();
@@ -37,9 +39,13 @@ export function TransferForm({
       <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-primary">Transfer between accounts</summary>
       <form
         ref={formRef}
-        action={(fd) => {
+        // onSubmit instead of action=: React empties a form after its action, even when the transfer is refused, which threw away
+        // what had been typed. The form is now cleared only when the transfer was recorded (the effect above).
+        onSubmit={(e) => {
+          e.preventDefault();
+          const fd = new FormData(e.currentTarget);
           if (!confirmClosedYearWrite(String(fd.get("date") || ""), closedThroughYear)) return;
-          action(fd);
+          startSubmit(() => action(fd));
         }}
         className="flex flex-col gap-3 border-t border-line p-4"
       >
