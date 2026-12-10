@@ -76,7 +76,7 @@ if (APPLY && outDir) {
   fs.mkdirSync(outDir, { recursive: true });
   const p = (v) => String(v).padStart(2, "0");
   const t = new Date();
-  const file = `${COMPANY}_${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}_${p(t.getHours())}${p(t.getMinutes())}-jan2025-transfer.tar.gz`;
+  const file = `${COMPANY}_${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}_${p(t.getHours())}${p(t.getMinutes())}-savings-transfer.tar.gz`; // letters and dashes only after the time: the app's backup list hides other names
   const blob = await db.dumpDataDir("gzip");
   fs.writeFileSync(path.join(outDir, file), Buffer.from(await blob.arrayBuffer()));
   fs.writeFileSync(path.join(outDir, "jan2025-transfer-report.txt"), report.join("\n") + "\n");
