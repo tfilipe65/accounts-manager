@@ -2,11 +2,11 @@
 // Runs on a COPY of the company.
 //
 //   python scripts\teia-transaction-list-to-json.py "<Transaction List (all).xlsx>" <transactions.json>
-//   node scripts\teia-project-links.mjs --data-dir <folder> --txlist <transactions.json>             (dry run: writes nothing)
+//   node scripts\teia-project-links.mjs --data-dir <folder> --txlist <transactions.json> [--pl <pl.json>]   (dry run: writes nothing)
 //   node scripts\teia-project-links.mjs --data-dir <folder> --txlist <transactions.json> --apply     (write)
 //   ... --make-backup <folder>   after a successful run also write the company as a dated backup (.tar.gz)
 //
-// Rules (only the projects that exist in the app are used):
+// Rules (projects missing from the app are created first, empty owner):
 //  - A QuickBooks bill, supplier credit or sales invoice / credit note is matched to the app's document by number + date (the importer
 //    numbers a repeated supplier + number "FA1234-2", "FA1234-3", ...) and only used when the total agrees to the cent.
 //  - The project goes on each LINE: the QuickBooks item lines (not payable / receivable / IVA / bank) are lined up with the app's lines in
@@ -36,17 +36,30 @@ const report = [];
 const out = (s = "") => { report.push(s); console.log(s); };
 const iso = (d) => `${d.slice(6, 10)}-${d.slice(3, 5)}-${d.slice(0, 2)}`;
 
-// QuickBooks project name (the export has damaged accents) -> project name in the app
-const APP_PROJECT = (qb) => {
-  const k = norm(qb).replace(/�/g, "?");
-  if (/^alto de s\?o domingos$/.test(k) || k === "alto de sao domingos") return "Alto de São Domingos";
-  const map = { "lote 2017 - vale do lobo": "Lote 2017 - Vale do Lobo", "casa margarida": "Casa Margarida", "45 pinhal velho": "45 Pinhal Velho", "pinhal velho, lote 49": "Pinhal Velho, Lote 49", "lote 1054": "1054 Vale do Lobo", "casa citadel": "Casa Citadel" };
-  return map[k] ?? null;
-};
-// What QuickBooks itself shows (Projects.xlsx all time; Profit and Loss by Customer 1 Jan - 9 Dec 2026), to check the result against.
-const QB_COST_ALL = { "45 Pinhal Velho": 1043654.18, "Pinhal Velho, Lote 49": 84638.36, "Lote 2017 - Vale do Lobo": 1420442.57, "Casa Margarida": 671755.59, "Alto de São Domingos": 127862.32, "Casa Citadel": 197119.67, "1054 Vale do Lobo": 161603.47 };
-const QB_COST_2026 = { "45 Pinhal Velho": 41929.11, "Pinhal Velho, Lote 49": 64449.06, "Lote 2017 - Vale do Lobo": 732115.86, "Casa Margarida": 379699.7, "Alto de São Domingos": 86880.9, "Casa Citadel": 110929.67, "1054 Vale do Lobo": 139186.17 };
-const QB_INCOME_2026 = { "45 Pinhal Velho": 41211.85, "Pinhal Velho, Lote 49": 188969.68, "Lote 2017 - Vale do Lobo": 1214648.76, "Casa Margarida": 433038.36, "Alto de São Domingos": 262818.23, "Casa Citadel": 191569.83, "1054 Vale do Lobo": 0 };
+// The 14 QuickBooks projects -> project name in the app. The export has damaged accents ("S?o"), so the accented letters are wildcards.
+const PROJECT_TABLE = [
+  [/^alto de s.{1,2}o domingos$/i, "Alto de São Domingos"],
+  [/^fonte santa pool$/i, "Fonte Santa Pool"],
+  [/^casa clive$/i, "Casa Clive"],
+  [/^lote 14 s.{1,2}o louren.{1,2}o$/i, "Lote 14 São Lourenço"],
+  [/^colinas do golf, lote 19$/i, "Colinas do Golf, Lote 19"],
+  [/^45 pinhal velho$/i, "45 Pinhal Velho"],
+  [/^pinhal velho, lote 49$/i, "Pinhal Velho, Lote 49"],
+  [/^casa pines$/i, "Casa Pines"],
+  [/^casa citadel$/i, "Casa Citadel"],
+  [/^lote 1054$/i, "1054 Vale do Lobo"],
+  [/^casa margarida$/i, "Casa Margarida"],
+  [/^campinas_s bras$/i, "Campinas_S Bras"],
+  [/^madrugada$/i, "Madrugada"],
+  [/^lote 2017 - vale do lobo$/i, "Lote 2017 - Vale do Lobo"],
+];
+const APP_PROJECT = (qb) => { const k = String(qb ?? "").trim(); const hit = PROJECT_TABLE.find(([re]) => re.test(k)); return hit ? hit[1] : null; };
+// projects that are not in the app yet are created (code = name; the owner can shorten the code, as was done for the first seven)
+const NEW_PROJECTS = ["Fonte Santa Pool", "Casa Clive", "Lote 14 São Lourenço", "Colinas do Golf, Lote 19", "Casa Pines", "Campinas_S Bras", "Madrugada"];
+// QuickBooks' own totals per project (Profit and Loss by Customer, all dates), to check the result against:
+// python scripts\teia-pl-by-customer-to-json.py "<Profit and Loss by Customer.xlsx>" pl.json
+const PL_FILE = opt("--pl", null);
+const PL = new Map((PL_FILE ? JSON.parse(fs.readFileSync(PL_FILE, "utf8")) : []).map((p) => [APP_PROJECT(p.name), p]));
 
 const T = JSON.parse(fs.readFileSync(TXLIST, "utf8"));
 const NOT_ITEM = /^(Accounts (Payable|Receivable)|IVA |BANK ACCOUNTS|CREDIT CARD|Undeposited)/i;
@@ -61,6 +74,7 @@ try {
   await db.transaction(async (tx2) => {
     const Q = async (sql, p = []) => (await tx2.query(sql, p)).rows;
     const projects = new Map((await Q("SELECT id, name FROM projects")).map((p) => [p.name, p.id]));
+    for (const name of NEW_PROJECTS) if (!projects.has(name)) { projects.set(name, (await Q("INSERT INTO projects (code, name) VALUES ($1, $1) RETURNING id", [name]))[0].id); out(`Project created: ${name}`); }
     out(`Projects in the app: ${[...projects.keys()].join(" | ")}`);
 
     // ---- app documents, by number + date
@@ -76,7 +90,7 @@ try {
 
     const st = {
       qbDocs: 0, qbDocsWithProject: 0, set: 0, docsSet: 0, already: 0, conflicts: [],
-      noMatch: [], ambiguous: [], totalDiff: [], linesDiff: [], otherProject: new Map(), bankExp: { n: 0, net: 0 }, payments: 0,
+      noMatch: [], byPosition: [], ambiguous: [], totalDiff: [], linesDiff: [], otherProject: new Map(), bankExp: { n: 0, net: 0 }, bankBy: new Map(), payments: 0,
       expected: new Map(), // project -> { cost, cost26, income, income26 } straight from the QuickBooks list (only the app's projects)
     };
     const exp = (p) => st.expected.get(p) ?? st.expected.set(p, { cost: 0, cost26: 0, income: 0, income26: 0 }).get(p);
@@ -86,7 +100,7 @@ try {
       const type = rows[0].type;
       const isBill = type === "Bill" || type === "Supplier Credit";
       const isSale = type === "Invoice" || type === "Credit Note";
-      if (type === "Expense") { for (const r of rows) if (r.proj && !NOT_ITEM.test(r.acct)) { st.bankExp.n++; st.bankExp.net += Number(r.amt) || 0; } continue; }
+      if (type === "Expense") { for (const r of rows) if (r.proj && !NOT_ITEM.test(r.acct)) { st.bankExp.n++; st.bankExp.net += Number(r.amt) || 0; const ap = APP_PROJECT(r.proj); if (ap) st.bankBy.set(ap, (st.bankBy.get(ap) ?? 0) + (Number(r.amt) || 0)); } continue; }
       if (type === "Payment") { if (rows.some((r) => r.proj)) st.payments++; continue; }
       if (!isBill && !isSale) continue;
       st.qbDocs++;
@@ -96,7 +110,7 @@ try {
       const wanted = lines.filter((l) => l.proj);
       if (wanted.length === 0) continue;
       st.qbDocsWithProject++;
-      for (const l of wanted) { const ap = APP_PROJECT(l.proj); if (!ap) { const k = l.proj.replace(/�/g, "?"); const o = st.otherProject.get(k) ?? st.otherProject.set(k, { n: 0, net: 0 }).get(k); o.n++; o.net += Number(l.amt) || 0; } }
+      for (const l of wanted) { const ap = APP_PROJECT(l.proj); if (!ap) { const k = l.proj; const o = st.otherProject.get(k) ?? st.otherProject.set(k, { n: 0, net: 0 }).get(k); o.n++; o.net += Number(l.amt) || 0; } }
       if (!wanted.some((l) => APP_PROJECT(l.proj))) continue;
       // expected totals straight from QuickBooks (cost: bills and credits; income: invoices and credit notes)
       for (const l of wanted) { const ap = APP_PROJECT(l.proj); if (!ap) continue; const e = exp(ap); const a = Number(l.amt) || 0; const is26 = date >= "2026-01-01"; if (isBill) { e.cost += a; if (is26) e.cost26 += a; } else { const s = type === "Credit Note" ? -Math.abs(a) : a; e.income += s; if (is26) e.income26 += s; } }
@@ -121,6 +135,9 @@ try {
         const pool = alines.map((l) => ({ l, used: false })); const pairs = [];
         let all = lines.length === alines.length;
         if (all) for (const q of lines) { const m = pool.find((p) => !p.used && Math.abs(Math.abs(Number(q.amt) || 0) - Math.abs(Number(p.l.net))) <= 0.05); if (!m) { all = false; break; } m.used = true; pairs.push([q, m.l]); }
+        // an irregular VAT rate makes the importer's lines differ in amount from QuickBooks': for a bill whose total agrees and whose line count
+        // is the same, pair the lines by position and say so in the report
+        if (!all && isBill && lines.length === alines.length) { lines.forEach((q, i) => { const ap = APP_PROJECT(q.proj); if (ap) sets.push(["p", alines[i], ap, label, q]); }); st.byPosition.push(`${label}: ${lines.length} lines paired by position (QuickBooks ${lines.map((l) => eur(l.amt)).join(", ")}; app ${alines.map((l) => eur(l.net)).join(", ")})`); continue; }
         if (!all) { st.linesDiff.push(`${label}: QuickBooks ${lines.length} lines (${lines.map((l) => eur(l.amt)).join(", ")}), app ${alines.length} (${alines.map((l) => eur(l.net)).join(", ")})`); continue; }
         // same amounts on two lines of one document would pair ambiguously: only accept when the projects agree for equal amounts
         for (const [q, a] of pairs) { const ap = APP_PROJECT(q.proj); if (ap) sets.push([isBill ? "p" : "s", a, ap, label, q]); }
@@ -143,19 +160,19 @@ try {
     out(`Bank expenses with a project (not linked, the reports do not read them): ${st.bankExp.n} lines, ${eur(st.bankExp.net)}; customer payments with a project: ${st.payments}`);
     out(`Not linked: no matching document in the app ${st.noMatch.length}; total differs ${st.totalDiff.length}; ambiguous ${st.ambiguous.length}; lines do not line up ${st.linesDiff.length}; different project already in the app ${st.conflicts.length}`);
 
-    out("\nCost (purchase lines, VAT excluded, credits taken off): linked in the app vs what QuickBooks shows");
-    out("project".padEnd(28) + "linked all time".padStart(17) + "QB expected".padStart(15) + "QB Projects.xlsx".padStart(18) + "   linked 2026".padStart(15) + "QB 2026 cost of sales".padStart(23));
-    const cost = new Map((await Q(`SELECT p.name, ROUND(SUM(l.amount_inc_vat / (1 + l.vat_perc)),2) AS net, ROUND(SUM(CASE WHEN i.date >= '2026-01-01' THEN l.amount_inc_vat / (1 + l.vat_perc) ELSE 0 END),2) AS n26 FROM projects p JOIN purchase_invoice_lines l ON l.project_id = p.id JOIN purchase_invoices i ON i.id = l.purchase_invoice_id GROUP BY p.name`)).map((r) => [r.name, r]));
+    const cost = new Map((await Q(`SELECT p.name, ROUND(SUM(l.amount_inc_vat / (1 + l.vat_perc)),2) AS net FROM projects p JOIN purchase_invoice_lines l ON l.project_id = p.id GROUP BY p.name`)).map((r) => [r.name, Number(r.net)]));
+    const inc = new Map((await Q(`SELECT p.name, ROUND(SUM(l.quantity * l.price_ex_vat * (1 - l.discount_perc)),2) AS net FROM projects p JOIN sales_invoice_lines l ON l.project_id = p.id GROUP BY p.name`)).map((r) => [r.name, Number(r.net)]));
+    out("\nCost, all dates (purchase lines, VAT excluded, credits taken off) against QuickBooks");
+    out("project".padEnd(28) + "linked".padStart(15) + "QB list".padStart(15) + "bank exp.".padStart(11) + "QB P&L cost".padStart(15) + "P&L - linked".padStart(14));
     for (const name of projects.keys()) {
-      const c = cost.get(name); const e = st.expected.get(name);
-      out(name.padEnd(28) + eur(c?.net ?? 0).padStart(17) + eur(e?.cost ?? 0).padStart(15) + eur(QB_COST_ALL[name] ?? 0).padStart(18) + eur(c?.n26 ?? 0).padStart(15) + eur(QB_COST_2026[name] ?? 0).padStart(23));
+      const linked = cost.get(name) ?? 0, e = st.expected.get(name)?.cost ?? 0, b = st.bankBy.get(name) ?? 0, p = PL.get(name);
+      out(name.padEnd(28) + eur(linked).padStart(15) + eur(e).padStart(15) + eur(b).padStart(11) + (p ? eur(p.cogs + p.expenses) : "").padStart(15) + (p ? eur(p.cogs + p.expenses - linked) : "").padStart(14));
     }
-    out("\nIncome (sales lines, net of VAT, credit notes taken off), 2026: linked in the app vs QuickBooks");
-    out("project".padEnd(28) + "linked 2026".padStart(15) + "QB list 2026".padStart(15) + "QB P&L 2026".padStart(15) + "   linked all time".padStart(19));
-    const inc = new Map((await Q(`SELECT p.name, ROUND(SUM(l.quantity * l.price_ex_vat * (1 - l.discount_perc)),2) AS net, ROUND(SUM(CASE WHEN i.date >= '2026-01-01' THEN l.quantity * l.price_ex_vat * (1 - l.discount_perc) ELSE 0 END),2) AS n26 FROM projects p JOIN sales_invoice_lines l ON l.project_id = p.id JOIN sales_invoices i ON i.id = l.sales_invoice_id GROUP BY p.name`)).map((r) => [r.name, r]));
+    out("\nIncome, all dates (sales lines, VAT excluded, credit notes taken off) against QuickBooks");
+    out("project".padEnd(28) + "linked".padStart(15) + "QB list".padStart(15) + "QB P&L income".padStart(16) + "not linkable yet".padStart(18));
     for (const name of projects.keys()) {
-      const c = inc.get(name); const e = st.expected.get(name);
-      out(name.padEnd(28) + eur(c?.n26 ?? 0).padStart(15) + eur(e?.income26 ?? 0).padStart(15) + eur(QB_INCOME_2026[name] ?? 0).padStart(15) + eur(c?.net ?? 0).padStart(19));
+      const linked = inc.get(name) ?? 0, e = st.expected.get(name)?.income ?? 0, p = PL.get(name);
+      out(name.padEnd(28) + eur(linked).padStart(15) + eur(e).padStart(15) + (p ? eur(p.income) : "").padStart(16) + (p ? eur(p.income - linked) : "").padStart(18));
     }
     const rest = await Q("SELECT COUNT(*) AS n FROM sales_invoice_lines l JOIN sales_invoices i ON i.id = l.sales_invoice_id WHERE l.project_id IS NULL AND i.date >= '2026-01-01'");
     out(`\nSales lines of 2026 still without a project: ${rest[0].n}`);
@@ -163,6 +180,7 @@ try {
     sample("No matching document in the app", st.noMatch);
     sample("Total differs", st.totalDiff);
     sample("Ambiguous", st.ambiguous);
+    sample("Lines paired by position (irregular VAT)", st.byPosition);
     sample("Lines do not line up", st.linesDiff);
     sample("Different project already in the app", st.conflicts);
     await Q("INSERT INTO audit_log (username, action, detail) VALUES ('review-fixes', 'import.project-links', $1)", [`Teia Firme: ${st.set} invoice lines given their QuickBooks project (${st.docsSet} documents)`]);
