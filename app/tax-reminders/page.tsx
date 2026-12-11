@@ -61,7 +61,9 @@ export default async function TaxRemindersPage() {
 
       <section className="flex flex-col gap-2">
         <h2 className="border-b border-line pb-1 text-lg font-semibold text-primary">To pay</h2>
-        {open.length === 0 ? (
+        {t.quiet ? (
+          <p className="text-sm text-neutral-500">{t.quiet}</p>
+        ) : open.length === 0 ? (
           <p className="text-sm text-neutral-500">Nothing is due in the next 45 days, and nothing is overdue.</p>
         ) : (
           <table className="w-full text-sm">

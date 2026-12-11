@@ -25,6 +25,8 @@ export type Reminder = Obligation & {
 };
 
 export type TaxReminders = {
+  /** Why nothing is being raised (an empty company), or null. */
+  quiet: string | null;
   settings: TaxSettings[];
   custom: CustomTax[];
   since: string;
@@ -100,7 +102,18 @@ export const getTaxReminders = cache(async (): Promise<TaxReminders> => {
   ]);
   const today = todayIso();
   const from = since?.d ?? today;
-  const obligations = obligationsBetween(settings, custom, from, addDays(today, LOOK_AHEAD_DAYS));
+  // A company with nothing in its books has nothing to pay: the calendar alone must not raise alarms. Social Security and
+  // withholding only apply to a company with staff (employees, or earlier "TSU ..." / "DMR ..." bills or bank lines).
+  const seen = await queryOne<{ active: boolean; payroll: boolean }>(
+    `SELECT
+       (EXISTS (SELECT 1 FROM bank_transactions) OR EXISTS (SELECT 1 FROM journal_entries) OR EXISTS (SELECT 1 FROM sales_invoices) OR EXISTS (SELECT 1 FROM purchase_invoices)) AS active,
+       (EXISTS (SELECT 1 FROM employees) OR EXISTS (SELECT 1 FROM purchase_invoices WHERE invoice_number ~* '^(TSU|DMR) ')
+        OR EXISTS (SELECT 1 FROM bank_transactions WHERE description ~* '(TSU|DMR) [0-9]{2}[./][0-9]{4}')) AS payroll`
+  );
+  const active = seen?.active ?? false;
+  const payroll = seen?.payroll ?? false;
+  const effective = settings.map((s) => ((s.tax === "tsu" || s.tax === "dmr") && !payroll ? { ...s, enabled: false } : s));
+  const obligations = active ? obligationsBetween(effective, custom, from, addDays(today, LOOK_AHEAD_DAYS)) : [];
   const markOf = new Map(marks.map((m) => [m.key, m]));
   const reminders: Reminder[] = await Promise.all(
     obligations.map(async (o): Promise<Reminder> => {
@@ -116,6 +129,7 @@ export const getTaxReminders = cache(async (): Promise<TaxReminders> => {
     })
   );
   return {
+    quiet: active ? null : "This company has no entries yet, so no tax reminders are raised. They start as soon as there are entries.",
     settings,
     custom,
     since: from,
