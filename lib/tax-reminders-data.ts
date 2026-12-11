@@ -113,7 +113,14 @@ export const getTaxReminders = cache(async (): Promise<TaxReminders> => {
   const active = seen?.active ?? false;
   const payroll = seen?.payroll ?? false;
   const effective = settings.map((s) => ((s.tax === "tsu" || s.tax === "dmr") && !payroll ? { ...s, enabled: false } : s));
-  const obligations = active ? obligationsBetween(effective, custom, from, addDays(today, LOOK_AHEAD_DAYS)) : [];
+  // The year of the company's first entry: IRC payments on account and the final payment only start the year after it.
+  const first = await queryOne<{ y: number | null }>(
+    `SELECT EXTRACT(YEAR FROM MIN(d))::int AS y FROM (
+       SELECT MIN(payment_date) AS d FROM bank_transactions UNION ALL SELECT MIN(date) FROM journal_entries
+       UNION ALL SELECT MIN(date) FROM sales_invoices UNION ALL SELECT MIN(date) FROM purchase_invoices
+       UNION ALL SELECT MIN(date) FROM opening_balances) x`
+  );
+  const obligations = active ? obligationsBetween(effective, custom, from, addDays(today, LOOK_AHEAD_DAYS), first?.y ?? null) : [];
   const markOf = new Map(marks.map((m) => [m.key, m]));
   const reminders: Reminder[] = await Promise.all(
     obligations.map(async (o): Promise<Reminder> => {

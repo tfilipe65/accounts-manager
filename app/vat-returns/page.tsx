@@ -100,6 +100,11 @@ export default async function VatReturnsPage({ searchParams }: { searchParams: P
                 <tr className="text-xs text-neutral-500"><td>At the average rate ({pct(o.average.rate)}) it would have been</td><td className="text-right">{fmt(preview.estimate ?? 0)}</td></tr>
               </tbody>
             </table>
+            <p className="mt-2 text-xs text-neutral-600">
+              {Math.abs(preview.notDeducted ?? 0) < 0.005
+                ? tx("The payment equals the IVA charged minus all the IVA paid on purchases: nothing is held.")
+                : `${tx("If the return had deducted all the IVA paid on purchases")} (${fmt(preview.input ?? 0)}), ${tx("the amount to pay would have been")} ${fmt((preview.output ?? 0) - (preview.input ?? 0))}. ${tx("The payment is")} ${fmt(preview.paid ?? 0)}, ${tx("so the return only deducted")} ${fmt(preview.deducted ?? 0)} ${tx("and")} ${fmt(preview.notDeducted ?? 0)} ${tx("is held for you to confirm as a cost. If the payment amount or the months are wrong, change them before posting.")}`}
+            </p>
             <div className="mt-3">
               <PostReturnButton keys={keys} from={preview.from} to={preview.to} label={preview.label ?? ""} notDeducted={preview.notDeducted ?? 0} />
             </div>

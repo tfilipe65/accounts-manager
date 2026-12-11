@@ -52,7 +52,7 @@ export const daysBetween = (fromIso: string, toIso: string) => Math.round((Date.
  * Every deadline that falls from `from` to `to` (YYYY-MM-DD, both included), for the taxes that are switched on,
  * oldest first.
  */
-export function obligationsBetween(settings: TaxSettings[], custom: CustomTax[], from: string, to: string): Obligation[] {
+export function obligationsBetween(settings: TaxSettings[], custom: CustomTax[], from: string, to: string, firstEntryYear: number | null = null): Obligation[] {
   const out: Obligation[] = [];
   const keep = (o: Obligation) => {
     if (o.due >= from && o.due <= to) out.push(o);
@@ -103,9 +103,11 @@ export function obligationsBetween(settings: TaxSettings[], custom: CustomTax[],
     }
   }
 
-  // IRC: three payments on account and the final payment, every year
+  // IRC: three payments on account and the final payment, every year. Both look back at a tax year with activity: the payments
+  // on account are worked out from the previous year's tax and the final payment settles the previous year, so a company
+  // whose first entries are in year F has nothing of this kind to pay before year F+1.
   if (on("irc")) {
-    for (let y = fromY - 1; y <= toY + 1; y++) {
+    for (let y = Math.max(fromY - 1, firstEntryYear == null ? -Infinity : firstEntryYear + 1); y <= toY + 1; y++) {
       keep({ key: `irc:${y}:final`, tax: "irc", label: `IRC ${y - 1} final payment (Modelo 22)`, due: isoDay(y, 5, 31), token: null, periodFrom: null, periodTo: null });
       keep({ key: `irc:${y}:ppc1`, tax: "irc", label: `IRC ${y} payment on account, 1st (July)`, due: isoDay(y, 7, 31), token: null, periodFrom: null, periodTo: null });
       keep({ key: `irc:${y}:ppc2`, tax: "irc", label: `IRC ${y} payment on account, 2nd (September)`, due: isoDay(y, 9, 30), token: null, periodFrom: null, periodTo: null });
