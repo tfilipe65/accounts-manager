@@ -1,8 +1,10 @@
 import AccountForm from "@/components/AccountForm";
 import { createAccountFormAction } from "@/lib/actions/account-form-actions";
 import { listSubgroupOptions } from "@/lib/actions/account-actions";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function NewAccountPage() {
+  await requireAdmin();
   const subgroups = await listSubgroupOptions();
 
   return (

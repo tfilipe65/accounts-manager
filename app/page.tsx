@@ -13,6 +13,7 @@ import BarChart from "@/components/BarChart";
 import LineChart from "@/components/LineChart";
 import DonutChart from "@/components/DonutChart";
 import HBarChart from "@/components/HBarChart";
+import TaxDueCard from "@/components/TaxDueCard";
 
 export const dynamic = "force-dynamic";
 
@@ -248,6 +249,7 @@ export default async function DashboardPage() {
         </p>
       </div>
 
+      <TaxDueCard />
 
       {/* ---------- Overview: the six charts of the old Excel dashboard ---------- */}
       <section className="flex flex-col gap-3">

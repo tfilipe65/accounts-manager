@@ -2,8 +2,10 @@ import { notFound } from "next/navigation";
 import AccountForm from "@/components/AccountForm";
 import { getAccount, listSubgroupOptions } from "@/lib/actions/account-actions";
 import { updateAccountFormAction } from "@/lib/actions/account-form-actions";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function EditAccountPage({ params }: { params: Promise<{ accountNo: string }> }) {
+  await requireAdmin();
   const { accountNo } = await params;
   const accountNoNum = Number(accountNo);
   const [account, subgroups] = await Promise.all([getAccount(accountNoNum), listSubgroupOptions()]);

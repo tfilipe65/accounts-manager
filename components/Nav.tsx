@@ -11,10 +11,12 @@ import { getClosedThroughYear } from "@/lib/year-close";
 import ReportingYearSelector from "@/components/ReportingYearSelector";
 import NavMenu from "@/components/NavMenu";
 import { isPropertyMode } from "@/lib/actions/property-actions";
+import { getTaxReminders } from "@/lib/tax-reminders-data";
 
 export default async function Nav({ user, company, allowed, labels }: { user: SessionUser; company?: Company; allowed: string[] | null; labels: Labels }) {
   // Menu groups as in the Excel main menu. Settings (admin only) belongs to the Admin group, first.
   const propertyMode = await isPropertyMode();
+  const tax = await getTaxReminders();
   const visible = SECTIONS.filter((s) => (!allowed || allowed.includes(s.key)) && (!s.adminOnly || user.role === "ADMIN") && (s.key !== "owners" || propertyMode)).map((s) => ({
     href: s.href,
     group: s.group,
@@ -35,6 +37,15 @@ export default async function Nav({ user, company, allowed, labels }: { user: Se
           Accounts Manager
         </Link>
         <span className="-ml-2 text-sm text-white/50">v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
+        {(tax.overdue > 0 || tax.soon > 0) && (
+          <Link
+            href="/tax-reminders"
+            title="Tax payments overdue or due within a week"
+            className={`rounded-full px-3 py-0.5 text-sm font-semibold ${tax.overdue > 0 ? "bg-red-600 text-white" : "bg-amber-400 text-neutral-900"} hover:opacity-90`}
+          >
+            {tax.overdue > 0 ? `⚠ ${tax.overdue} tax overdue` : `⏰ ${tax.soon} tax due soon`}
+          </Link>
+        )}
         {company && (
           <div className="flex items-center gap-2 border-l border-white/20 pl-4 text-xl font-semibold">
             {company.name}

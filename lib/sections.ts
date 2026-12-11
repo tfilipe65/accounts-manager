@@ -9,7 +9,7 @@ export type MenuGroup = (typeof MENU_GROUPS)[number];
 // adminOnly: only administrators see and open it, whatever a user's permissions say.
 export const SECTIONS: { key: string; href: string; label: string; group: MenuGroup; adminOnly?: boolean }[] = [
   // Admin
-  { key: "chart-of-accounts", href: "/chart-of-accounts", label: "Chart of Accounts", group: "Admin", adminOnly: true },
+  { key: "chart-of-accounts", href: "/chart-of-accounts", label: "Chart of Accounts", group: "Admin" },
   { key: "checks", href: "/checks", label: "Checks", group: "Admin", adminOnly: true },
   { key: "balance-guard", href: "/balance-guard", label: "Balance Guard", group: "Data analysis" },
   // Master data
@@ -40,6 +40,7 @@ export const SECTIONS: { key: string; href: string; label: string; group: MenuGr
   // Reports
   { key: "vat-report", href: "/vat-report", label: "IVA Report", group: "Reports" },
   { key: "vat-returns", href: "/vat-returns", label: "IVA Returns", group: "Reports" },
+  { key: "tax-reminders", href: "/tax-reminders", label: "Tax Reminders", group: "Reports" },
   { key: "reports", href: "/reports", label: "Inc / Exp Report", group: "Reports" },
 ];
 

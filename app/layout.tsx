@@ -8,6 +8,7 @@ import Nav from "@/components/Nav";
 import Splash from "@/components/Splash";
 import PrintHeader from "@/components/PrintHeader";
 import BalanceGuardBanner from "@/components/BalanceGuardBanner";
+import TaxAlertBanner from "@/components/TaxAlertBanner";
 import PwaRegister from "@/components/PwaRegister";
 import { TaxLabelProvider } from "@/components/TaxLabel";
 
@@ -63,6 +64,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                   <td>
                     <PrintHeader />
                     {!pathname.startsWith("/balance-guard") && <BalanceGuardBanner />}
+                    {!pathname.startsWith("/tax-reminders") && <TaxAlertBanner />}
                     {/* Who may open which area is checked per area (each area folder's layout.tsx -> components/SectionGate.tsx),
                         not here: this layout is not re-run when you click from one page to another. */}
                     <div className="app-main mx-auto max-w-[1800px]">{children}</div>

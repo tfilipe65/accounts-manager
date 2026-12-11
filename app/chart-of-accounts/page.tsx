@@ -2,6 +2,7 @@ import TableFilter from "@/components/TableFilter";
 import Link from "next/link";
 import { query } from "@/lib/db";
 import { listSubgroupOptions } from "@/lib/actions/account-actions";
+import { requireSession } from "@/lib/auth";
 import AccountDialogButton from "@/components/AccountDialog";
 import { deleteAccountAction } from "@/lib/actions/account-form-actions";
 import { getTrialBalance } from "@/lib/actions/trial-balance-actions";
@@ -34,6 +35,8 @@ async function getAccounts(): Promise<AccountRow[]> {
 }
 
 export default async function ChartOfAccountsPage() {
+  // Everyone with access can read the chart; only an administrator can add, change or delete an account.
+  const isAdmin = (await requireSession()).role === "ADMIN";
   const year = await getEffectiveReportingYear();
   const cutoff = reportingYearCutoffDate(year);
   const [accounts, subgroups, now, before] = await Promise.all([
@@ -73,11 +76,13 @@ export default async function ChartOfAccountsPage() {
           <Link href="/chart-of-accounts/subsections" className="text-sm text-primary hover:underline">
             Subsections list (print)
           </Link>
-          <AccountDialogButton
-            subgroups={subgroups}
-            label="+ New account"
-            className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark"
-          />
+          {isAdmin && (
+            <AccountDialogButton
+              subgroups={subgroups}
+              label="+ New account"
+              className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark"
+            />
+          )}
         </div>
       </div>
 
@@ -130,7 +135,7 @@ export default async function ChartOfAccountsPage() {
                           </td>
                           <td className="w-32 py-1 pr-4 text-right font-mono text-neutral-700">{money(balanceOf(a))}</td>
                           <td className="w-28 py-1 text-right">
-                            <div className="flex items-center justify-end gap-3">
+                            {isAdmin && <div className="flex items-center justify-end gap-3">
                               <AccountDialogButton
                                 subgroups={subgroups}
                                 account={{ account_no: a.account_no, name: a.name, subgroup_no: a.subgroup_no, is_reserved: a.is_reserved }}
@@ -142,7 +147,7 @@ export default async function ChartOfAccountsPage() {
                                   Delete
                                 </button>
                               </form>
-                            </div>
+                            </div>}
                           </td>
                         </tr>
                       ))}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAccountLedger } from "@/lib/actions/account-ledger-actions";
+import { requireSession } from "@/lib/auth";
 import { getTrialBalance } from "@/lib/actions/trial-balance-actions";
 import { getEffectiveReportingYear } from "@/lib/reporting-year";
 import { reportingYearCutoffDate } from "@/lib/reporting-year-utils";
@@ -19,6 +20,7 @@ export default async function AccountActivityPage({
 }) {
   const { accountNo } = await params;
   const sp = await searchParams;
+  const isAdmin = (await requireSession()).role === "ADMIN"; // users can look into an account; only an administrator edits it
   const no = Number(accountNo);
   if (!Number.isInteger(no)) notFound();
   const year = await getEffectiveReportingYear();
@@ -117,9 +119,11 @@ export default async function AccountActivityPage({
           <Link href="/chart-of-accounts" className="text-primary hover:underline">
             &larr; Chart of Accounts
           </Link>
-          <Link href={`/chart-of-accounts/${no}`} className="text-primary hover:underline">
-            Edit account
-          </Link>
+          {isAdmin && (
+            <Link href={`/chart-of-accounts/${no}`} className="text-primary hover:underline">
+              Edit account
+            </Link>
+          )}
         </div>
       </div>
 
