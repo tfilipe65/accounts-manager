@@ -39,6 +39,7 @@ export const SECTIONS: { key: string; href: string; label: string; group: MenuGr
   { key: "top10", href: "/top10", label: "Top 10s", group: "Data analysis" },
   // Reports
   { key: "vat-report", href: "/vat-report", label: "IVA Report", group: "Reports" },
+  { key: "vat-returns", href: "/vat-returns", label: "IVA Returns", group: "Reports" },
   { key: "reports", href: "/reports", label: "Inc / Exp Report", group: "Reports" },
 ];
 
