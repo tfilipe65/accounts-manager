@@ -19,6 +19,7 @@ export const SECTIONS: { key: string; href: string; label: string; group: MenuGr
   { key: "products-services", href: "/products-services", label: "Products & Services", group: "Master data" },
   { key: "projects", href: "/projects", label: "Projects", group: "Master data" },
   // Transactions
+  { key: "documents", href: "/documents", label: "Documents", group: "Transactions" },
   { key: "income", href: "/income", label: "Income", group: "Transactions" },
   { key: "expense", href: "/expense", label: "Expenses", group: "Transactions" },
   { key: "banking", href: "/banking", label: "Banks & Cash", group: "Transactions" },

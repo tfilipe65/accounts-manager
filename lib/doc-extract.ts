@@ -107,8 +107,11 @@ ${COMMON_RULES}
 
 export type Extracted<K extends DocKind> = K extends "expense" ? ExtractedExpense : K extends "sales" ? ExtractedSale : ExtractedPayslip;
 
-export async function extractDocument<K extends DocKind>(kind: K, file: { bytes: Buffer; mime: string }, cfg: AutofillConfig): Promise<Extracted<K>> {
-  const k = KINDS[kind];
+type ToolDef = { name: string; description: string; input_schema: unknown };
+type ToolUse = { name: string; input: Record<string, unknown> } | { name: null; text: string };
+
+/** One call to the reading service. Returns the tool the model called with its input, or what it said if it called none. */
+async function callReader(system: string, tools: ToolDef[], file: { bytes: Buffer; mime: string }, instruction: string, cfg: AutofillConfig): Promise<ToolUse> {
   const data = file.bytes.toString("base64");
   const block =
     file.mime === "application/pdf"
@@ -123,10 +126,10 @@ export async function extractDocument<K extends DocKind>(kind: K, file: { bytes:
       body: JSON.stringify({
         model: cfg.model,
         max_tokens: 2500,
-        system: k.system,
-        tools: [{ name: k.tool, description: "Record the data printed on the document.", input_schema: { type: "object", properties: k.schema, required: Object.keys(k.schema) } }],
-        tool_choice: { type: "auto" }, // this model does not accept a forced tool; the prompt below tells it to call the tool
-        messages: [{ role: "user", content: [block, { type: "text", text: `Read this document and record it by calling the ${k.tool} tool. Do not answer in text.` }] }],
+        system,
+        tools,
+        tool_choice: { type: "auto" }, // this model does not accept a forced tool; the instruction tells it to call one
+        messages: [{ role: "user", content: [block, { type: "text", text: instruction }] }],
       }),
       signal: AbortSignal.timeout(90_000),
     });
@@ -146,11 +149,52 @@ export async function extractDocument<K extends DocKind>(kind: K, file: { bytes:
     }
     throw new AutofillError(`The reading service returned an error (${res.status})${detail}`);
   }
-  const body = (await res.json()) as { content?: { type: string; name?: string; input?: unknown }[] };
-  const input = body.content?.find((c) => c.type === "tool_use" && c.name === k.tool)?.input;
-  if (!input || typeof input !== "object") throw new AutofillError("Could not read anything from that file. Is it the right kind of document?");
-  const raw = input as Record<string, unknown>;
-  return (kind === "expense" ? cleanExpense(raw) : kind === "sales" ? cleanSale(raw) : cleanPayslip(raw)) as Extracted<K>;
+  const body = (await res.json()) as { content?: { type: string; name?: string; input?: unknown; text?: string }[] };
+  const used = body.content?.find((c) => c.type === "tool_use" && c.input && typeof c.input === "object");
+  if (used) return { name: used.name ?? "", input: used.input as Record<string, unknown> };
+  return { name: null, text: (body.content?.find((c) => c.type === "text")?.text ?? "").slice(0, 200) };
+}
+
+const toolDef = (k: (typeof KINDS)[DocKind]): ToolDef => ({
+  name: k.tool,
+  description: "Record the data printed on the document.",
+  input_schema: { type: "object", properties: k.schema, required: Object.keys(k.schema) },
+});
+
+const clean = (kind: DocKind, raw: Record<string, unknown>) => (kind === "expense" ? cleanExpense(raw) : kind === "sales" ? cleanSale(raw) : cleanPayslip(raw));
+
+/** The kind of document is already known (a form that takes one kind). */
+export async function extractDocument<K extends DocKind>(kind: K, file: { bytes: Buffer; mime: string }, cfg: AutofillConfig): Promise<Extracted<K>> {
+  const k = KINDS[kind];
+  const r = await callReader(k.system, [toolDef(k)], file, `Read this document and record it by calling the ${k.tool} tool. Do not answer in text.`, cfg);
+  if (r.name !== k.tool) throw new AutofillError("Could not read anything from that file. Is it the right kind of document?");
+  return clean(kind, r.input) as Extracted<K>;
+}
+
+/** The kind is not known (the Documents page): the reader decides whether it is a bill or tax notice, a sales invoice or a wage receipt. */
+export async function extractAny(
+  file: { bytes: Buffer; mime: string },
+  cfg: AutofillConfig,
+  company: { name: string; vat: string | null },
+): Promise<{ kind: DocKind; doc: ExtractedExpense | ExtractedSale | ExtractedPayslip }> {
+  const system = `You read documents for the accounts program of one small company and decide what each document is, then record it by calling exactly ONE tool.
+The company whose accounts these are: "${company.name}"${company.vat ? ` (VAT number ${company.vat})` : ""}. Its name and VAT number may be written slightly differently on the document.
+- A bill or invoice issued BY someone else TO this company, or a payment notice from the tax office or Social Security: call record_expense.
+- An invoice issued BY this company to a customer: call record_sales_invoice.
+- A wage receipt (payslip) for an employee: call record_payslip.
+- Anything else (bank statement, quote, contract, letter, price list): call no tool and say in one short sentence what it is.
+
+${KINDS.expense.system}
+
+${KINDS.sales.system}
+
+${KINDS.payslip.system}`;
+  const kinds = Object.keys(KINDS) as DocKind[];
+  const r = await callReader(system, kinds.map((k) => toolDef(KINDS[k])), file, "Decide what this document is and record it by calling the matching tool.", cfg);
+  if (r.name === null) throw new AutofillError(r.text ? `Not a bill, invoice, tax notice or wage receipt: ${r.text}` : "Could not tell what kind of document that is.");
+  const kind = kinds.find((k) => KINDS[k].tool === r.name);
+  if (!kind) throw new AutofillError("Could not tell what kind of document that is.");
+  return { kind, doc: clean(kind, r.input) };
 }
 
 // Whatever came back is checked and tidied: a wrong shape becomes an empty field, never an exception in the form.
