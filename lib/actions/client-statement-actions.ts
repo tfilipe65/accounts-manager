@@ -1,6 +1,6 @@
 "use server";
 
-// Client Statement of Account (owners' money companies): everything that belongs to a property (or an owner, or all of
+// Statement of Account (owners' money companies): everything that belongs to a property (or an owner, or all of
 // them) in a period, paid or not:
 //   * income documents and expense documents, as the Inc / Exp Report lists them (a bank payment of a document is not
 //     repeated, the document already stands for it),

@@ -173,3 +173,23 @@ select option[value=""] {
   color: var(--hint);
   font-style: italic;
 }
+
+/* The Statement of Account prints on one page width: the tables drop their screen minimum width, shrink the text and wrap
+   long names instead of running off the right edge. */
+@media print {
+  .stmt-table {
+    overflow: visible !important;
+  }
+  .stmt-table table {
+    min-width: 0 !important;
+    width: 100%;
+    font-size: 10px;
+  }
+  .stmt-table th,
+  .stmt-table td {
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+  }
+}

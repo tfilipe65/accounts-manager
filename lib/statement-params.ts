@@ -1,4 +1,4 @@
-// Reads the Client Statement of Account filters out of a page or export URL, with the reporting year as the default period.
+// Reads the Statement of Account filters out of a page or export URL, with the reporting year as the default period.
 
 import type { StatementParams } from "@/lib/actions/client-statement-actions";
 import type { ReportQuery } from "@/lib/report-params";

@@ -20,7 +20,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
   if (!propertyMode) {
     return (
       <div className="flex flex-col gap-3">
-        <h1 className="text-2xl font-semibold text-primary">Client Statement of Account</h1>
+        <h1 className="text-2xl font-semibold text-primary">Statement of Account</h1>
         <p className="text-sm text-neutral-600">This statement is for companies that hold owners&apos; money, where every entry belongs to a property.</p>
       </div>
     );
@@ -52,10 +52,10 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
   const ownerMoney = Math.abs(t.topUps) > 0.004 || Math.abs(t.withdrawals) > 0.004;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 print:gap-1.5">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-primary">Client Statement of Account</h1>
+          <h1 className="text-2xl font-semibold text-primary">Statement of Account</h1>
           {chosenOwner && <p className="text-lg font-semibold text-neutral-800">{chosenOwner.name}</p>}
           {chosenProperty && (
             <p className="text-lg font-semibold text-neutral-800">
@@ -171,7 +171,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
         </div>
       </form>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4 print:grid-cols-4 print:gap-2">
         <Stat label="Transactions" value={String(t.count)} />
         <Stat label={tx("Income (incl. IVA)")} value={fmt(t.income)} />
         <Stat label={tx("Expenses (incl. IVA)")} value={fmt(t.expenses)} />
@@ -179,7 +179,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
       </div>
 
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-primary">By {GROUP_LABEL[params.groupBy].toLowerCase()}</h2>
+        <h2 className="text-lg font-semibold text-primary print:mt-3 print:text-base">{GROUP_LABEL[params.groupBy]}</h2>
         <div className="flex gap-4 text-sm print:hidden">
           <a href={`/statement/export?${qs.toString()}&view=summary`} className="text-primary hover:underline">
             Export summary (CSV)
@@ -189,7 +189,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
           </a>
         </div>
       </div>
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+      <div className="stmt-table overflow-x-auto rounded-lg border border-line bg-surface">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line bg-background text-left text-xs font-semibold uppercase tracking-wide text-neutral-600">
@@ -225,8 +225,8 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
         </table>
       </div>
 
-      <h2 className="text-lg font-semibold text-primary">Transactions</h2>
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+      <h2 className="text-lg font-semibold text-primary print:mt-3 print:text-base">Transactions</h2>
+      <div className="stmt-table overflow-x-auto rounded-lg border border-line bg-surface">
         <table className="w-full min-w-[60rem] text-sm">
           <thead>
             <tr className="border-b border-line bg-background text-left text-xs font-semibold uppercase tracking-wide text-neutral-600">
@@ -329,9 +329,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-4">
-      <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">{label}</span>
-      <span className="text-xl font-semibold text-primary">{value}</span>
+    <div className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-4 print:gap-0 print:px-3 print:py-1.5">
+      <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500 print:text-[10px]">{label}</span>
+      <span className="text-xl font-semibold text-primary print:text-base">{value}</span>
     </div>
   );
 }
