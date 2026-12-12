@@ -150,6 +150,17 @@ export async function getChecks(year: number): Promise<ChecksResult> {
        WHERE sg.group_no <> 1 AND si.doc_type <> 'Proforma' ORDER BY si.date DESC`
     ),
     dataCheck(
+      "cost-account",
+      "Supplier bill lines booked to an income account",
+      "warn",
+      "No supplier bill line is booked to an income account.",
+      "These supplier bill lines post to an income account, so they lower revenue instead of showing as a cost: revenue and costs are both understated (profit is not). Edit the bill and choose a cost account.",
+      `SELECT pi.invoice_number || ' (' || s.name || ') line ' || l.line_no || ' -> account ' || l.account_no AS label, '/expense/' || pi.id AS href
+       FROM purchase_invoice_lines l JOIN purchase_invoices pi ON pi.id = l.purchase_invoice_id JOIN suppliers s ON s.id = pi.supplier_id
+       JOIN accounts a ON a.account_no = l.account_no JOIN account_subgroups sg ON sg.subgroup_no = a.subgroup_no
+       WHERE sg.group_no = 1 ORDER BY pi.date DESC`
+    ),
+    dataCheck(
       "overdrawn",
       "Bank accounts below zero",
       "warn",
