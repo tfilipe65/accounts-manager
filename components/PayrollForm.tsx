@@ -5,6 +5,8 @@ import { postPayrollFormAction } from "@/lib/actions/payroll-form-actions";
 import { computePayroll, duodecimo, DEFAULT_EMPLOYEE_SS, DEFAULT_EMPLOYER_SS, DEFAULT_IRS } from "@/lib/payroll";
 import { confirmClosedYearWrite } from "@/lib/year-close-client";
 import { formatMoney as fmt } from "@/lib/formatters";
+import DocAutofill from "@/components/DocAutofill";
+import type { PayslipAutofill } from "@/lib/doc-types";
 
 type FormState = { error?: string; success?: boolean } | undefined;
 
@@ -15,7 +17,10 @@ export default function PayrollForm({
   defaultDate,
   banks,
   closedThroughYear,
+  autofill,
 }: {
+  /** Show the "Autofill from a wage receipt" panel. `enabled` is false until the administrator has added the key. */
+  autofill?: { enabled: boolean };
   employeeId: number;
   defaultGross: number | null;
   defaultDate: string;
@@ -41,10 +46,27 @@ export default function PayrollForm({
   const [irs, setIrs] = useState(String(DEFAULT_IRS * 100));
   const [empSs, setEmpSs] = useState(String(DEFAULT_EMPLOYEE_SS * 100));
   const [erSs, setErSs] = useState(String(+(DEFAULT_EMPLOYER_SS * 100).toFixed(2)));
+  const [payDate, setPayDate] = useState(defaultDate);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (state?.success) formRef.current?.reset();
   }, [state]);
+
+  /** What the reader found goes into the same fields as typing would; nothing is posted until the person presses Post payroll. */
+  function applyAutofill(r: PayslipAutofill): string | void {
+    if (r.employee_id != null && r.employee_id !== employeeId) {
+      return `This receipt is for ${r.employee_name}, not for this employee. Nothing was filled in: open ${r.employee_name} and drop it there.`;
+    }
+    if (!r.form) return "The gross pay could not be read, so nothing was filled in.";
+    if (r.form.date) setPayDate(r.form.date);
+    setBase(String(r.form.base));
+    setUseHoliday(r.form.holiday != null);
+    setHoliday(r.form.holiday != null ? String(r.form.holiday) : null);
+    setUseXmas(r.form.christmas != null);
+    setXmas(r.form.christmas != null ? String(r.form.christmas) : null);
+    if (r.form.irs_perc != null) setIrs(String(r.form.irs_perc));
+    if (r.form.employee_ss_perc != null) setEmpSs(String(r.form.employee_ss_perc));
+  }
 
   const f = computePayroll(Number(gross) || 0, (Number(irs) || 0) / 100, (Number(empSs) || 0) / 100, (Number(erSs) || 0) / 100);
 
@@ -57,9 +79,10 @@ export default function PayrollForm({
       }}
       className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4"
     >
+      {autofill && <DocAutofill kind="payslip" enabled={autofill.enabled} onResult={applyAutofill} title="Autofill from a wage receipt" />}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
         <Field label="Pay date">
-          <input type="date" name="date" defaultValue={defaultDate} required className="input" />
+          <input type="date" name="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} required className="input" />
         </Field>
         <Field label="Monthly salary">
           <input type="number" step="0.01" value={base} onChange={(e) => setBase(e.target.value)} required className="input" />

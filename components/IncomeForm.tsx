@@ -8,6 +8,8 @@ import VatSelect from "@/components/VatSelect";
 import AccountSelect from "@/components/AccountSelect";
 import AmountInput from "@/components/AmountInput";
 import { useTx, useProjectWord } from "@/components/TaxLabel";
+import DocAutofill from "@/components/DocAutofill";
+import type { SalesAutofill } from "@/lib/doc-types";
 
 const DOC_TYPES = ["Invoice", "Credit Note", "Proforma", "Commission", "Tax Refund", "Interest", "Other"];
 
@@ -34,6 +36,7 @@ export default function IncomeForm({
   initial,
   closedThroughYear,
   creditTargets = [],
+  autofill,
 }: {
   customers: NamedOption[];
   accounts: AccountOption[];
@@ -44,6 +47,8 @@ export default function IncomeForm({
   closedThroughYear: number | null;
   /** Invoices a credit note can be applied to (with what is still due). */
   creditTargets?: { id: number; label: string; customer_id: number }[];
+  /** Show the "Autofill this invoice" panel (a new invoice only). `enabled` is false until the administrator has added the key. */
+  autofill?: { enabled: boolean };
 }) {
   const tx = useTx();
   const projectWord = useProjectWord();
@@ -51,6 +56,32 @@ export default function IncomeForm({
   const [docType, setDocType] = useState(initial?.doc_type ?? "Invoice");
   const [customerId, setCustomerId] = useState<number | "">(initial?.customer_id ?? "");
   const [lines, setLines] = useState<SalesInvoiceLineInput[]>(initial?.lines.length ? initial.lines : [{ ...BLANK_LINE }]);
+
+  const [invoiceNumber, setInvoiceNumber] = useState(initial?.invoice_number ?? "");
+  const [date, setDate] = useState(initial?.date ?? "");
+
+  /** What the reader found goes into the same fields as typing would; nothing is saved until the person presses Save. */
+  function applyAutofill(r: SalesAutofill) {
+    if (r.doc.invoice_number) setInvoiceNumber(r.doc.invoice_number);
+    if (r.doc.date) setDate(r.doc.date);
+    setDocType(r.doc.doc_type);
+    if (r.customer_id != null) setCustomerId(r.customer_id);
+    if (r.lines.length > 0) {
+      const allowed = new Set(accounts.map((a) => a.account_no));
+      setLines(
+        r.lines.map((l) => ({
+          ...BLANK_LINE,
+          product_service_id: l.product_service_id,
+          subject: l.subject,
+          quantity: l.quantity,
+          price_ex_vat: l.price_ex_vat,
+          discount_perc: l.discount_perc,
+          vat_perc: l.vat_perc,
+          account_no: allowed.has(l.account_no) ? l.account_no : 0,
+        }))
+      );
+    }
+  }
 
   function updateLine(i: number, patch: Partial<SalesInvoiceLineInput>) {
     setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
@@ -84,12 +115,14 @@ export default function IncomeForm({
     >
       <input type="hidden" name="lines_json" value={JSON.stringify(lines)} />
 
+      {autofill && <DocAutofill kind="sales" enabled={autofill.enabled} onResult={applyAutofill} title="Autofill this invoice" />}
+
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <Field label="Invoice #">
-          <input name="invoice_number" defaultValue={initial?.invoice_number} required className="input" />
+          <input name="invoice_number" value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} required className="input" />
         </Field>
         <Field label="Date">
-          <input type="date" name="date" defaultValue={initial?.date} required className="input" />
+          <input type="date" name="date" value={date} onChange={(e) => setDate(e.target.value)} required className="input" />
         </Field>
         <Field label="Type">
           <select name="doc_type" value={docType} onChange={(e) => setDocType(e.target.value)} className="input">

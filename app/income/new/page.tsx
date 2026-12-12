@@ -3,6 +3,7 @@ import { createIncomeFormAction } from "@/lib/actions/income-form-actions";
 import { listCustomerOptions, listIncomeAccountOptions, listProjectOptions, listProductOptions } from "@/lib/actions/reference-actions";
 import { listInvoicesForCredit } from "@/lib/actions/income-actions";
 import { getClosedThroughYear } from "@/lib/year-close";
+import { autofillEnabled } from "@/lib/autofill-config";
 
 export default async function NewIncomePage() {
   const [customers, accounts, projects, products, closedThroughYear, creditTargets] = await Promise.all([
@@ -26,6 +27,7 @@ export default async function NewIncomePage() {
           action={createIncomeFormAction}
           closedThroughYear={closedThroughYear}
           creditTargets={creditTargets}
+          autofill={{ enabled: autofillEnabled() }}
         />
       </div>
     </div>

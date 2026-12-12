@@ -7,6 +7,8 @@ import { getCurrentCompany } from "@/lib/current-company";
 import { backupsDir, listBackups } from "@/lib/backup";
 import SettingsForm from "@/components/SettingsForm";
 import LogoPanel from "@/components/LogoPanel";
+import AutofillKeyPanel from "@/components/AutofillKeyPanel";
+import { autofillStatus } from "@/lib/autofill-config";
 import { serverMode } from "@/lib/server-mode";
 import { getLogoVersion } from "@/lib/logo";
 import UsersPanel from "@/components/UsersPanel";
@@ -49,6 +51,11 @@ export default async function SettingsPage() {
       <div>
         <h2 className="mb-3 text-lg font-semibold text-primary">Company logo</h2>
         <LogoPanel logoVersion={logoVersion} />
+      </div>
+
+      <div>
+        <h2 className="mb-3 text-lg font-semibold text-primary">Autofill (reading documents)</h2>
+        <AutofillKeyPanel status={autofillStatus()} />
       </div>
 
       <YearCloseForm closedThroughYear={closedThroughYear} nextYearToClose={nextYearToClose} canClose={nextYearToClose < new Date().getFullYear()} />

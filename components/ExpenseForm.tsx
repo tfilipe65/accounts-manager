@@ -8,6 +8,8 @@ import VatSelect from "@/components/VatSelect";
 import AccountSelect from "@/components/AccountSelect";
 import AmountInput from "@/components/AmountInput";
 import { useTx, useProjectWord } from "@/components/TaxLabel";
+import DocAutofill from "@/components/DocAutofill";
+import type { ExpenseAutofill } from "@/lib/doc-types";
 
 const BLANK_LINE: PurchaseInvoiceLineInput = {
   description: "",
@@ -30,6 +32,7 @@ export default function ExpenseForm({
   initial,
   closedThroughYear,
   creditTargets = [],
+  autofill,
 }: {
   suppliers: NamedOption[];
   accounts: AccountOption[];
@@ -39,6 +42,8 @@ export default function ExpenseForm({
   closedThroughYear: number | null;
   /** Invoices a credit note can be applied to (with what is still due). */
   creditTargets?: { id: number; label: string; supplier_id: number }[];
+  /** Show the "Autofill this bill" panel (a new expense only). `enabled` is false until the administrator has added the key. */
+  autofill?: { enabled: boolean };
 }) {
   const tx = useTx();
   const projectWord = useProjectWord();
@@ -46,6 +51,22 @@ export default function ExpenseForm({
   const [docType, setDocType] = useState(initial?.doc_type ?? "Invoice");
   const [supplierId, setSupplierId] = useState<number | "">(initial?.supplier_id ?? "");
   const [lines, setLines] = useState<PurchaseInvoiceLineInput[]>(initial?.lines.length ? initial.lines : [{ ...BLANK_LINE }]);
+
+  const [invoiceNumber, setInvoiceNumber] = useState(initial?.invoice_number ?? "");
+  const [date, setDate] = useState(initial?.date ?? "");
+
+  /** What the bill reader found goes into the same fields as typing would; nothing is saved until the person presses Save. */
+  function applyAutofill(r: ExpenseAutofill) {
+    if (r.invoice_number) setInvoiceNumber(r.invoice_number);
+    if (r.doc.date) setDate(r.doc.date);
+    setDocType(r.doc.doc_type);
+    if (r.supplier_id != null) setSupplierId(r.supplier_id);
+    // A tax notice goes to the account that tax normally sits in, but only if this form allows booking to it.
+    const taxAccount = r.tax_account_no != null && accounts.some((a) => a.account_no === r.tax_account_no) ? r.tax_account_no : 0;
+    if (r.lines.length > 0) {
+      setLines(r.lines.map((l) => ({ ...BLANK_LINE, description: l.description, account_no: r.doc.tax_kind ? taxAccount : l.account_no, vat_perc: l.vat_perc, amount_inc_vat: l.amount_inc_vat })));
+    }
+  }
 
   function updateLine(i: number, patch: Partial<PurchaseInvoiceLineInput>) {
     setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
@@ -70,12 +91,14 @@ export default function ExpenseForm({
     >
       <input type="hidden" name="lines_json" value={JSON.stringify(lines)} />
 
+      {autofill && <DocAutofill kind="expense" enabled={autofill.enabled} onResult={applyAutofill} title="Autofill this bill" />}
+
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <Field label="Invoice #">
-          <input name="invoice_number" defaultValue={initial?.invoice_number} required className="input" />
+          <input name="invoice_number" value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} required className="input" />
         </Field>
         <Field label="Date">
-          <input type="date" name="date" defaultValue={initial?.date} required className="input" />
+          <input type="date" name="date" value={date} onChange={(e) => setDate(e.target.value)} required className="input" />
         </Field>
         <Field label="Type">
           <select name="doc_type" value={docType} onChange={(e) => setDocType(e.target.value)} className="input">

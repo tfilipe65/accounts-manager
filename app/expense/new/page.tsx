@@ -3,6 +3,7 @@ import { createExpenseFormAction } from "@/lib/actions/expense-form-actions";
 import { listSupplierOptions, listExpenseAccountOptions, listProjectOptions } from "@/lib/actions/reference-actions";
 import { listPurchaseInvoicesForCredit } from "@/lib/actions/expense-actions";
 import { getClosedThroughYear } from "@/lib/year-close";
+import { autofillEnabled } from "@/lib/autofill-config";
 
 export default async function NewExpensePage() {
   const [suppliers, accounts, projects, closedThroughYear, creditTargets] = await Promise.all([
@@ -24,6 +25,7 @@ export default async function NewExpensePage() {
           action={createExpenseFormAction}
           closedThroughYear={closedThroughYear}
           creditTargets={creditTargets}
+          autofill={{ enabled: autofillEnabled() }}
         />
       </div>
     </div>
