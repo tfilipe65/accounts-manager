@@ -1,7 +1,7 @@
 "use client";
 
 // The Documents page: drag any number of files from a Windows Explorer folder into the box. Each one is read (the reader
-// works out whether it is a supplier bill, a tax notice, a sales invoice or a wage receipt) and added to the list below.
+// works out whether it is a supplier bill, a tax notice, or a sales invoice) and added to the list below.
 // Open a line to see the form filled in, check it and press Save. Nothing is booked from here.
 
 import Link from "next/link";
@@ -170,7 +170,7 @@ export default function DocumentInbox({ enabled, slug }: { enabled: boolean; slu
       >
         <p className="text-lg font-semibold text-primary">Drop your files here</p>
         <p className="max-w-xl text-sm text-neutral-600">
-          Select as many as you like in a Windows folder and drag them in: supplier bills, tax notices, sales invoices, wage receipts (PDF, PNG, JPEG or WEBP, up to 10 MB each).
+          Select as many as you like in a Windows folder and drag them in: supplier bills, tax notices and sales invoices (PDF, PNG, JPEG or WEBP, up to 10 MB each).
           The app works out what each one is. Nothing is booked until you open it, check it and press Save.
         </p>
         <button type="button" onClick={() => pick.current?.click()} className="rounded-md border border-line bg-background px-4 py-2 text-sm font-medium hover:bg-surface">

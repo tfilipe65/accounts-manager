@@ -9,7 +9,6 @@ import { deletePayrollRunAction } from "@/lib/actions/payroll-form-actions";
 import { listBankAccounts } from "@/lib/actions/banking-actions";
 import { getEffectiveReportingYear } from "@/lib/reporting-year";
 import { getClosedThroughYear } from "@/lib/year-close";
-import { autofillEnabled } from "@/lib/autofill-config";
 
 export default async function EditEmployeePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -41,7 +40,6 @@ export default async function EditEmployeePage({ params }: { params: Promise<{ i
           defaultDate={payDate}
           banks={banks.map((b) => ({ id: b.id, name: b.name }))}
           closedThroughYear={closedThroughYear}
-          autofill={{ enabled: autofillEnabled() }}
         />
         <div className="overflow-x-auto rounded-lg border border-line bg-surface">
           <table className="w-full text-sm">

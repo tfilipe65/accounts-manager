@@ -11,11 +11,14 @@ const vatKey = (s: string) => alnum(s).replace(/^[A-Z]{2}(?=\d{8,})/, "");
 const nameKey = (s: string) =>
   s
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/\b(lda|ltda|unipessoal|sa|s\.a|sociedade|limited|ltd|llc|inc|gmbh|bv)\b\.?/g, "")
     .replace(/[^a-z0-9]/g, "");
 const cents = (n: number) => Math.round(n * 100) / 100;
+/** Social Security (TSU), general regime: 11% is withheld from the employee, 23.75% is the employer's own, both of gross pay. */
+const SS_EMPLOYEE = 0.11;
+const SS_EMPLOYER = 0.2375;
 
 type Party = { id: number; name: string; vat_number: string | null };
 
@@ -79,8 +82,26 @@ export async function matchExpense(doc: ExtractedExpense): Promise<ExpenseAutofi
     const named = taxInvoiceNumber(tax, doc.tax_period, doc.invoice_number);
     if (named) invoice_number = named;
     else warnings.push("This looks like a tax notice but its period could not be read. Name the bill like \"IVA 11.2026\" so the tax reminders recognise it.");
-    const role = TAX_ROLE[tax];
-    tax_account_no = role ? await accountNoByRole(role) : null;
+    // The company's own history first: the account (and supplier) its earlier bills of this tax used, e.g. every earlier
+    // "DMR MM.YYYY". Only when there are none, the account that tax normally sits in by role.
+    const past = await query<{ account_no: number; supplier_id: number | null }>(
+      `SELECT l.account_no, p.supplier_id FROM purchase_invoice_lines l JOIN purchase_invoices p ON p.id = l.purchase_invoice_id
+        WHERE l.account_no IS NOT NULL AND ${tax === "irc" ? "p.invoice_number ~* '(IRC|PPC)'" : "p.invoice_number ILIKE $1"}
+        GROUP BY l.account_no, p.supplier_id ORDER BY COUNT(*) DESC, MAX(p.date) DESC LIMIT 1`,
+      tax === "irc" ? [] : [`${TAX_NAME[tax]} %`]
+    );
+    if (past[0]) {
+      tax_account_no = Number(past[0].account_no);
+      if (supplier_id == null && past[0].supplier_id != null) {
+        supplier_id = Number(past[0].supplier_id);
+        // the supplier was found from the history, so the "not in your suppliers" note no longer applies
+        const i = warnings.findIndex((w) => w.startsWith("The issuer"));
+        if (i >= 0) warnings.splice(i, 1);
+      }
+    } else {
+      const role = TAX_ROLE[tax];
+      tax_account_no = role ? await accountNoByRole(role) : null;
+    }
     warnings.push(`Tax notice (${TAX_NAME[tax]}): entered as a bill named "${invoice_number ?? "?"}", the name the tax reminders look for. Check the account.`);
   }
 
@@ -104,7 +125,25 @@ export async function matchExpense(doc: ExtractedExpense): Promise<ExpenseAutofi
   if (!doc.date) warnings.push("The date could not be read.");
   if (!invoice_number) warnings.push("The invoice number could not be read.");
 
-  const lines = doc.lines.map((l) => ({ description: l.description, account_no: usual?.account_no ?? 0, vat_perc: l.vat_perc, amount_inc_vat: l.amount_inc_vat }));
+  let lines = doc.lines.map((l) => ({ description: l.description, account_no: usual?.account_no ?? tax_account_no ?? 0, vat_perc: l.vat_perc, amount_inc_vat: l.amount_inc_vat }));
+
+  // A TSU bill is the employee's 11% (really wages) plus the employer's 23.75%. When the company's earlier TSU bills went to an
+  // employer social security account, the employee's share is put on the matching wages account (the employer's stays where it was).
+  if (tax === "tsu" && tax_account_no != null && lines.length > 0) {
+    const role = (await query<{ role: string | null }>("SELECT role FROM accounts WHERE account_no = $1", [tax_account_no]))[0]?.role;
+    const wagesRole = role === "employer_social_security_direct" ? "wages_direct" : role === "employer_social_security_office" ? "wages_office" : null;
+    const wages = wagesRole ? await accountNoByRole(wagesRole) : null;
+    const total = cents(lines.reduce((s, l) => s + l.amount_inc_vat, 0));
+    if (wages != null && total > 0) {
+      const employee = cents((total * SS_EMPLOYEE) / (SS_EMPLOYEE + SS_EMPLOYER));
+      const label = doc.tax_period ? `TSU ${doc.tax_period}` : "TSU";
+      lines = [
+        { description: `${label}: employee contributions (11%, part of wages)`, account_no: wages, vat_perc: 0, amount_inc_vat: employee },
+        { description: `${label}: employer contribution (23.75%)`, account_no: tax_account_no, vat_perc: 0, amount_inc_vat: cents(total - employee) },
+      ];
+      warnings.push(`Split at the standard rates: the employee's 11% (${employee.toFixed(2)}) on the wages account, the employer's 23.75% (${cents(total - employee).toFixed(2)}) on employer social security. Check it if some staff have other rates or this bill is a correction.`);
+    }
+  }
   const sum = cents(lines.reduce((s, l) => s + l.amount_inc_vat, 0));
   if (lines.length === 0) warnings.push("No lines could be read. Enter them by hand.");
   else if (doc.total_inc_vat != null && Math.abs(sum - doc.total_inc_vat) > 0.02) warnings.push(`The lines add up to ${sum.toFixed(2)} but the total printed is ${doc.total_inc_vat.toFixed(2)}. Check the amounts.`);

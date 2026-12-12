@@ -64,7 +64,7 @@ export default function ExpenseForm({
     // A tax notice goes to the account that tax normally sits in, but only if this form allows booking to it.
     const taxAccount = r.tax_account_no != null && accounts.some((a) => a.account_no === r.tax_account_no) ? r.tax_account_no : 0;
     if (r.lines.length > 0) {
-      setLines(r.lines.map((l) => ({ ...BLANK_LINE, description: l.description, account_no: r.doc.tax_kind ? taxAccount : l.account_no, vat_perc: l.vat_perc, amount_inc_vat: l.amount_inc_vat })));
+      setLines(r.lines.map((l) => ({ ...BLANK_LINE, description: l.description, account_no: r.doc.tax_kind ? (l.account_no !== 0 && accounts.some((a) => a.account_no === l.account_no) ? l.account_no : taxAccount) : l.account_no, vat_perc: l.vat_perc, amount_inc_vat: l.amount_inc_vat })));
     }
   }
 

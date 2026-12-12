@@ -11,7 +11,7 @@ export default function AutofillKeyPanel({ status }: { status: Status }) {
   return (
     <div className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-6">
       <p className="text-sm text-neutral-600">
-        Autofill reads a bill, invoice, wage receipt or tax notice (PDF or photo) and fills in the form for you to check. To do that it sends the file to Claude
+        Autofill reads a supplier bill, tax notice or sales invoice (PDF or photo) and fills in the form for you to check. To do that it sends the file to Claude
         (Anthropic), using a key from a Claude Console account, which is billed per document read. The key is shared by all companies and is never shown again after saving.
         Create one at{" "}
         <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer" className="text-primary underline">

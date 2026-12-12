@@ -171,7 +171,7 @@ export async function extractDocument<K extends DocKind>(kind: K, file: { bytes:
   return clean(kind, r.input) as Extracted<K>;
 }
 
-/** The kind is not known (the Documents page): the reader decides whether it is a bill or tax notice, a sales invoice or a wage receipt. */
+/** The kind is not known (the Documents page): the reader decides whether it is a bill or tax notice, or a sales invoice. */
 export async function extractAny(
   file: { bytes: Buffer; mime: string },
   cfg: AutofillConfig,
@@ -181,17 +181,15 @@ export async function extractAny(
 The company whose accounts these are: "${company.name}"${company.vat ? ` (VAT number ${company.vat})` : ""}. Its name and VAT number may be written slightly differently on the document.
 - A bill or invoice issued BY someone else TO this company, or a payment notice from the tax office or Social Security: call record_expense.
 - An invoice issued BY this company to a customer: call record_sales_invoice.
-- A wage receipt (payslip) for an employee: call record_payslip.
-- Anything else (bank statement, quote, contract, letter, price list): call no tool and say in one short sentence what it is.
+- Anything else (wage receipt or payslip, bank statement, quote, contract, letter, price list): call no tool and say in one short sentence what it is.
 
 ${KINDS.expense.system}
 
-${KINDS.sales.system}
-
-${KINDS.payslip.system}`;
-  const kinds = Object.keys(KINDS) as DocKind[];
+${KINDS.sales.system}`;
+  // Wage receipts are not read here: these companies record net salaries and the DMR and TSU bills, and the payroll form would count the same cost twice.
+  const kinds: DocKind[] = ["expense", "sales"];
   const r = await callReader(system, kinds.map((k) => toolDef(KINDS[k])), file, "Decide what this document is and record it by calling the matching tool.", cfg);
-  if (r.name === null) throw new AutofillError(r.text ? `Not a bill, invoice, tax notice or wage receipt: ${r.text}` : "Could not tell what kind of document that is.");
+  if (r.name === null) throw new AutofillError(r.text ? `Not a bill, invoice or tax notice: ${r.text}` : "Could not tell what kind of document that is.");
   const kind = kinds.find((k) => KINDS[k].tool === r.name);
   if (!kind) throw new AutofillError("Could not tell what kind of document that is.");
   return { kind, doc: clean(kind, r.input) };
