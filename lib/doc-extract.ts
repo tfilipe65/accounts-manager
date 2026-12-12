@@ -125,8 +125,8 @@ export async function extractDocument<K extends DocKind>(kind: K, file: { bytes:
         max_tokens: 2500,
         system: k.system,
         tools: [{ name: k.tool, description: "Record the data printed on the document.", input_schema: { type: "object", properties: k.schema, required: Object.keys(k.schema) } }],
-        tool_choice: { type: "tool", name: k.tool },
-        messages: [{ role: "user", content: [block, { type: "text", text: "Read this document." }] }],
+        tool_choice: { type: "auto" }, // this model does not accept a forced tool; the prompt below tells it to call the tool
+        messages: [{ role: "user", content: [block, { type: "text", text: `Read this document and record it by calling the ${k.tool} tool. Do not answer in text.` }] }],
       }),
       signal: AbortSignal.timeout(90_000),
     });
@@ -136,7 +136,15 @@ export async function extractDocument<K extends DocKind>(kind: K, file: { bytes:
   if (!res.ok) {
     if (res.status === 401 || res.status === 403) throw new AutofillError("The autofill key was refused. Ask the administrator to check it.");
     if (res.status === 429) throw new AutofillError("The reading service is busy or its limit is used up. Try again in a minute.");
-    throw new AutofillError(`The reading service returned an error (${res.status}).`);
+    // The service says what it did not like (never contains the key); shown to the administrator to help fix it.
+    let detail = "";
+    try {
+      const e = (await res.json()) as { error?: { message?: string } };
+      if (e.error?.message) detail = `: ${e.error.message.slice(0, 300)}`;
+    } catch {
+      // no readable detail
+    }
+    throw new AutofillError(`The reading service returned an error (${res.status})${detail}`);
   }
   const body = (await res.json()) as { content?: { type: string; name?: string; input?: unknown }[] };
   const input = body.content?.find((c) => c.type === "tool_use" && c.name === k.tool)?.input;
