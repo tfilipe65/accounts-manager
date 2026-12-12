@@ -28,7 +28,7 @@ ${COMMON_RULES}
 - doc_type is "Credit Note" for a nota de crédito, otherwise "Invoice". On a credit note amounts are negative.
 - lines: one per line of the bill, or per VAT rate if long. amount_inc_vat is the line total INCLUDING VAT (add the VAT yourself if the bill shows amounts without it). vat_perc is a fraction (23% -> 0.23, exempt -> 0).
 - total_inc_vat is the grand total printed.
-- TAX NOTICE: set tax_kind (iva = IVA/VAT; irc = corporate income tax incl. payments on account and the final payment; tsu = Social Security contributions; dmr = IRS withheld from pay (retenções na fonte); imi, iuc; other = any other tax) and tax_period (the period it is for: "2026-11" for a month, "2026-Q3" for a quarter, "2026" for a year). Give ONE line: description naming the tax and period, vat_perc 0, amount_inc_vat the total to pay.
+- TAX NOTICE: set tax_kind (iva = IVA/VAT; irc = corporate income tax incl. payments on account and the final payment; tsu = Social Security contributions; dmr = IRS withheld from EMPLOYEES' pay (DMR, declaração mensal de remunerações); ret = the monthly payment order for retentions (retenções na fonte) the company withheld from invoices of suppliers and self-employed people, which is separate from the DMR; imi, iuc; other = any other tax) and tax_period (the period it is for: "2026-11" for a month, "2026-Q3" for a quarter, "2026" for a year). Give ONE line: description naming the tax and period, vat_perc 0, amount_inc_vat the total to pay.
 - A normal supplier bill has tax_kind null and tax_period null.`,
     schema: {
       supplier_name: nullableString,
@@ -36,7 +36,7 @@ ${COMMON_RULES}
       invoice_number: nullableString,
       date: nullableString,
       doc_type: { type: "string", enum: ["Invoice", "Credit Note"] },
-      tax_kind: { type: ["string", "null"], enum: ["iva", "irc", "tsu", "dmr", "imi", "iuc", "other", null] },
+      tax_kind: { type: ["string", "null"], enum: ["iva", "irc", "tsu", "dmr", "ret", "imi", "iuc", "other", null] },
       tax_period: nullableString,
       lines: {
         type: "array",
@@ -205,7 +205,7 @@ const isoDate = (v: unknown) => {
 };
 const rows = (v: unknown) => (Array.isArray(v) ? v : []).filter((x): x is Record<string, unknown> => !!x && typeof x === "object");
 const fraction = (v: unknown) => Math.min(Math.max(num(v) ?? 0, 0), 1);
-const TAX_KINDS: TaxKind[] = ["iva", "irc", "tsu", "dmr", "imi", "iuc", "other"];
+const TAX_KINDS: TaxKind[] = ["iva", "irc", "tsu", "dmr", "ret", "imi", "iuc", "other"];
 
 export function cleanExpense(raw: Record<string, unknown>): ExtractedExpense {
   const tax = TAX_KINDS.find((t) => t === raw.tax_kind) ?? null;

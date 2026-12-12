@@ -8,7 +8,7 @@
 
 import { query } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
-import { excludedAccountRolesFor, subgroupRolesFor, type LineKind } from "@/lib/account-rules";
+import { excludedAccountRolesFor, extraAccountRolesFor, subgroupRolesFor, type LineKind } from "@/lib/account-rules";
 
 export type AccountOption = { account_no: number; name: string; normal_balance: "debit" | "credit" };
 export type NamedOption = { id: number; name: string };
@@ -36,9 +36,9 @@ async function lineAccountOptions(kind: LineKind, alsoInclude: number[]): Promis
     `SELECT a.account_no, a.name, sg.normal_balance
      FROM accounts a JOIN account_subgroups sg ON sg.subgroup_no = a.subgroup_no
      WHERE a.is_reserved = false
-       AND ((COALESCE(sg.role, '') = ANY($1::text[]) AND COALESCE(a.role, '') <> ALL($2::text[])) OR a.account_no = ANY($3::int[]))
+       AND ((COALESCE(sg.role, '') = ANY($1::text[]) AND COALESCE(a.role, '') <> ALL($2::text[])) OR a.account_no = ANY($3::int[]) OR COALESCE(a.role, '') = ANY($4::text[]))
      ORDER BY a.account_no`,
-    [subgroupRolesFor(kind), excludedAccountRolesFor(kind), alsoInclude]
+    [subgroupRolesFor(kind), excludedAccountRolesFor(kind), alsoInclude, extraAccountRolesFor(kind)]
   );
 }
 export async function listIncomeAccountOptions(alsoInclude: number[] = []): Promise<AccountOption[]> {

@@ -23,6 +23,16 @@ export const EXPENSE_SUBGROUP_ROLES = [
   "fixed_assets", // a van or a machine bought on a supplier invoice
 ];
 
+/**
+ * Accounts that are not costs but may be used on a purchase line: the IRS Withheld account. A supplier bill that carries a
+ * "Retenção" has a negative line on it, which is the IRS we hold back to pay the tax office later; the monthly payment order
+ * for retentions has a positive line on it, which clears that debt.
+ */
+/** The IRS Withheld method (retention lines on bills, retention payment orders clearing the debt) starts on this date. Earlier bills keep the old way. */
+export const WITHHELD_METHOD_START = "2027-01-01";
+export const EXPENSE_EXTRA_ACCOUNT_ROLES = ["withholding_payable"];
+export const extraAccountRolesFor = (kind: LineKind) => (kind === "income" ? [] : EXPENSE_EXTRA_ACCOUNT_ROLES);
+
 /** Single accounts that look like costs but are posted by the app itself (the year-end stock count). */
 export const EXPENSE_EXCLUDED_ACCOUNT_ROLES = ["stock_change"];
 
@@ -41,8 +51,8 @@ export async function assertLineAccounts(client: Queryable, kind: LineKind, acco
       `SELECT a.account_no, a.name
        FROM accounts a JOIN account_subgroups sg ON sg.subgroup_no = a.subgroup_no
        WHERE a.account_no = ANY($1::int[])
-         AND NOT (COALESCE(sg.role, '') = ANY($2::text[]) AND COALESCE(a.role, '') <> ALL($3::text[]))`,
-      [check, subgroupRolesFor(kind), excludedAccountRolesFor(kind)]
+         AND NOT ((COALESCE(sg.role, '') = ANY($2::text[]) AND COALESCE(a.role, '') <> ALL($3::text[])) OR COALESCE(a.role, '') = ANY($4::text[]))`,
+      [check, subgroupRolesFor(kind), excludedAccountRolesFor(kind), extraAccountRolesFor(kind)]
     )
   ).rows;
   if (rows.length === 0) return;

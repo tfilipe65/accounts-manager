@@ -241,7 +241,7 @@ export async function getDashboard(yearOverride?: number): Promise<DashboardData
     topRanked(
       `SELECT s.name, SUM(pil.amount_inc_vat / (1 + pil.vat_perc)) AS amount
        FROM purchase_invoice_lines pil JOIN purchase_invoices pi ON pi.id = pil.purchase_invoice_id JOIN suppliers s ON s.id = pi.supplier_id
-       WHERE EXTRACT(YEAR FROM pi.date) = $1
+       WHERE EXTRACT(YEAR FROM pi.date) = $1 AND pil.account_no NOT IN (SELECT account_no FROM accounts WHERE role = 'withholding_payable')
        GROUP BY s.name HAVING SUM(pil.amount_inc_vat / (1 + pil.vat_perc)) > 0 ORDER BY amount DESC, s.name LIMIT 10`,
       [year]
     ),
@@ -254,7 +254,7 @@ export async function getDashboard(yearOverride?: number): Promise<DashboardData
          UNION ALL
          SELECT p.code || ' - ' || p.name, -(pil.amount_inc_vat / (1 + pil.vat_perc))
          FROM purchase_invoice_lines pil JOIN purchase_invoices pi ON pi.id = pil.purchase_invoice_id JOIN projects p ON p.id = pil.project_id
-         WHERE EXTRACT(YEAR FROM pi.date) = $1
+         WHERE EXTRACT(YEAR FROM pi.date) = $1 AND pil.account_no NOT IN (SELECT account_no FROM accounts WHERE role = 'withholding_payable')
        ) x GROUP BY name ORDER BY amount DESC, name LIMIT 10`,
       [year]
     ),

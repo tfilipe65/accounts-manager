@@ -68,13 +68,13 @@ const A_SRC = [
   [2119, "Clients: guarantee retentions held back", "Clientes: retenções de garantia", "recv", "211", "sub", "C", "", "Builders: part of each stage payment held until the guarantee period ends."],
   // ---- other current assets ----
   [2250, "Advances, deposits and other debtors", "Adiantamentos, cauções e outros devedores", "oca", "225/232/278", "exact", "CWIP", "", "Advances to suppliers or staff, deposits paid, tax paid on account, anything owed to us that is not a client."],
-  [2432, "VAT recoverable (input VAT)", "IVA dedutível", "oca", "2432", "exact", ALL, "vat_input"],
-  [2437, "VAT to be refunded", "IVA a recuperar", "oca", "2437", "exact", "CWIP"],
+  [2432, "VAT recoverable (IVA, input VAT)", "IVA dedutível", "oca", "2432", "exact", ALL, "vat_input"],
+  [2437, "VAT to be refunded (IVA)", "IVA a recuperar", "oca", "2437", "exact", "CWIP"],
   [2811, "Prepaid expenses", "Gastos a reconhecer", "oca", "281", "exact", "CWIP", "", "For example insurance paid for the whole year."],
   // ---- stock ----
   [3210, "Goods and materials in stock", "Mercadorias e matérias-primas", "stock", "32/33", "exact", "CW"],
   // ---- fixed assets ----
-  [4320, "Buildings and improvements", "Edifícios e outras construções", "fa", "432", "exact", "CWI"],
+  [4320, "Buildings and improvements (including IMT and stamp duty paid on purchase)", "Edifícios e outras construções", "fa", "432", "exact", "CWI"],
   [4330, "Plant, machinery and tools", "Equipamento básico", "fa", "433", "exact", "CW"],
   [4340, "Motor vehicles", "Equipamento de transporte", "fa", "434", "exact", "CWIP"],
   [4350, "Office, IT and other equipment (including software)", "Equipamento administrativo e outros", "fa", "435/437/44", "exact", "CWIP"],
@@ -83,12 +83,12 @@ const A_SRC = [
   [2210, "Suppliers (accounts payable)", "Fornecedores c/c", "pay", "221", "exact", ALL, "accounts_payable"],
   [2212, "Suppliers: guarantee retentions withheld", "Fornecedores: retenções de garantia", "pay", "221", "sub", "C", "", "Builders: retained from subcontractors until their guarantee ends."],
   // ---- VAT and State ----
-  [2433, "VAT charged (output VAT)", "IVA liquidado", "state", "2433", "exact", ALL, "vat_output"],
-  [2436, "VAT payable: settlement account", "IVA a pagar", "state", "2436", "exact", ALL, "vat_settlement", "Payments to the State clear it."],
+  [2433, "VAT charged (IVA, output VAT)", "IVA liquidado", "state", "2433", "exact", ALL, "vat_output"],
+  [2436, "VAT payable: settlement account (IVA)", "IVA a pagar", "state", "2436", "exact", ALL, "vat_settlement", "Payments to the State clear it."],
   [2414, "Corporate income tax payable (IRC)", "IRC: imposto a pagar", "state", "2414", "confirm", "CWIP"],
-  [2421, "Withheld income tax payable (IRS and IRC withholding)", "Retenção de impostos sobre rendimentos", "state", "2421/2422", "confirm", "CWIP", "withholding_payable", "Tax withheld from salaries and from independent professionals. Owed to the State, never a cost."],
-  [2451, "Social security payable", "Contribuições para a Segurança Social", "state", "245", "exact", "CWIP", "social_security_payable", "Employee 11% and employer share, owed to the State."],
-  [2441, "Other taxes payable (IMI, stamp duty, municipal)", "Outros impostos", "state", "244", "exact", "CWIP"],
+  [2421, "Withheld income tax payable (IRS, RET retentions, IRC withholding)", "Retenção de impostos sobre rendimentos", "state", "2421/2422", "confirm", "CWIP", "withholding_payable", "Tax withheld from salaries and from independent professionals. Owed to the State, never a cost."],
+  [2451, "Social security payable (TSU)", "Contribuições para a Segurança Social", "state", "245", "exact", "CWIP", "social_security_payable", "Employee 11% and employer share, owed to the State."],
+  [2441, "Other taxes payable (IMI, IMT, stamp duty IS, municipal)", "Outros impostos", "state", "244", "exact", "CWIP"],
   // ---- staff and accruals ----
   [2311, "Salaries payable", "Remunerações a pagar", "staff", "231", "exact", "CWIP", "net_pay_payable"],
   [2722, "Accrued holiday and Christmas pay", "Credores por acréscimos de gastos: férias e subsídios", "staff", "2722", "exact", "CWIP", "holiday_accrual", "The two extra months of pay built up through the year (duodécimos)."],
@@ -145,13 +145,13 @@ const A_SRC = [
   [6219, "Repairs and maintenance of managed properties", "Conservação e reparação", "dsvc", "6226", "exact", "P"],
   [6220, "Booking-platform commissions", "Comissões de plataformas de reserva", "dsvc", "6225", "exact", "P"],
   // ---- direct labour ----
-  [6321, "Wages: site and workshop staff", "Remunerações do pessoal: produção", "dlab", "632", "sub", "CW", "wages_direct"],
-  [6351, "Employer social security: direct staff", "Encargos sobre remunerações: produção", "dlab", "635", "sub", "CW", "employer_social_security_direct"],
+  [6321, "Wages: site and workshop staff (including DMR and TSU employee 11%)", "Remunerações do pessoal: produção", "dlab", "632", "sub", "CW", "wages_direct"],
+  [6351, "Employer social security: direct staff (TSU employer 23.75%)", "Encargos sobre remunerações: produção", "dlab", "635", "sub", "CW", "employer_social_security_direct"],
   [6361, "Insurance and training: direct staff", "Seguros, segurança e formação: produção", "dlab", "636/638", "sub", "CW"],
   // ---- office staff ----
   [6311, "Management remuneration", "Remunerações dos órgãos sociais", "ostaff", "631", "exact", "CWIP"],
-  [6322, "Wages: office staff", "Remunerações do pessoal: administrativo", "ostaff", "632", "sub", "CWIP", "wages_office"],
-  [6352, "Employer social security: office staff and management", "Encargos sobre remunerações: administrativo e gerência", "ostaff", "635", "sub", "CWIP", "employer_social_security_office"],
+  [6322, "Wages: office staff (including DMR and TSU employee 11%)", "Remunerações do pessoal: administrativo", "ostaff", "632", "sub", "CWIP", "wages_office"],
+  [6352, "Employer social security: office staff and management (TSU employer 23.75%)", "Encargos sobre remunerações: administrativo e gerência", "ostaff", "635", "sub", "CWIP", "employer_social_security_office"],
   [6371, "Other staff costs (insurance, welfare, training)", "Outros gastos com o pessoal", "ostaff", "636/637/638", "exact", "CWIP"],
   // ---- premises ----
   [6261, "Rent of premises", "Rendas e alugueres", "prem", "6261", "exact", "CWIP"],
@@ -176,7 +176,7 @@ const A_SRC = [
   [6268, "Other external services", "Outros serviços", "adm", "6268", "exact", "CWIPK"],
   // ---- taxes and licences ----
   [6811, "Vehicle and property taxes (IUC, IMI)", "Impostos directos", "tax", "6811", "exact", "CWIP"],
-  [6812, "Stamp duty, fees, licences and permits", "Impostos indirectos, taxas e licenças", "tax", "6812/6813", "exact", "CWIP"],
+  [6812, "Stamp duty (IS), fees, licences and permits", "Impostos indirectos, taxas e licenças", "tax", "6812/6813", "exact", "CWIP"],
   // ---- depreciation ----
   [6422, "Depreciation (all fixed assets)", "Depreciações e amortizações", "dep", "642/644", "exact", "CWIP", "", "One account for the year's depreciation of every fixed asset."],
   // ---- other expenses ----

@@ -31,7 +31,7 @@ export async function getProjectReport(): Promise<ProjectReportRow[]> {
     ) rev ON rev.project_id = p.id
     LEFT JOIN (
       SELECT project_id, SUM(amount_inc_vat / (1 + vat_perc)) AS net
-      FROM purchase_invoice_lines WHERE project_id IS NOT NULL GROUP BY project_id
+      FROM purchase_invoice_lines WHERE project_id IS NOT NULL AND account_no NOT IN (SELECT account_no FROM accounts WHERE role = 'withholding_payable') GROUP BY project_id
     ) exp ON exp.project_id = p.id
     ORDER BY p.code
   `);
@@ -75,7 +75,7 @@ export async function getProjectDetail(id: number): Promise<ProjectDetail | null
             l.account_no || ' ' || a.name AS account, l.amount_inc_vat / (1 + l.vat_perc) AS net
      FROM purchase_invoice_lines l JOIN purchase_invoices pi ON pi.id = l.purchase_invoice_id
      JOIN suppliers s ON s.id = pi.supplier_id JOIN accounts a ON a.account_no = l.account_no
-     WHERE l.project_id = $1
+     WHERE l.project_id = $1 AND COALESCE(a.role, '') <> 'withholding_payable'
      ORDER BY pi.date, pi.invoice_number, l.line_no`,
     [id]
   );

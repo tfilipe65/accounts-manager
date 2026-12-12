@@ -31,6 +31,7 @@ export async function getTopSuppliers(): Promise<Top10Row[]> {
     FROM purchase_invoice_lines pil
     JOIN purchase_invoices pi ON pi.id = pil.purchase_invoice_id
     JOIN suppliers s ON s.id = pi.supplier_id
+    WHERE pil.account_no NOT IN (SELECT account_no FROM accounts WHERE role = 'withholding_payable')
     GROUP BY s.name ORDER BY amount DESC LIMIT 10
   `)
   ).map((r) => ({ name: r.name, amount: Number(r.amount) }));

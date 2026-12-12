@@ -3,7 +3,7 @@
 
 export type DocKind = "expense" | "sales" | "payslip";
 
-export type TaxKind = "iva" | "irc" | "tsu" | "dmr" | "imi" | "iuc" | "other";
+export type TaxKind = "iva" | "irc" | "tsu" | "dmr" | "ret" | "imi" | "iuc" | "other";
 
 /** A supplier bill, or a tax notice (an IVA / IRC / Social Security / IRS payment notice) that is entered as a bill. */
 export type ExtractedExpense = {

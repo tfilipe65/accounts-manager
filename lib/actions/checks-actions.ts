@@ -206,7 +206,40 @@ export async function getChecks(year: number): Promise<ChecksResult> {
        FROM bank_transactions bt JOIN accounts a ON a.account_no = bt.account_no
        WHERE (a.role IN ('wages_direct', 'wages_office') OR a.name ILIKE '%wage%' OR a.name ILIKE '%salar%') AND bt.employee_id IS NULL AND bt.transfer_id IS NULL ORDER BY bt.payment_date DESC LIMIT 200`
     ),
+    dataCheck(
+      "tax-paid-twice",
+      "Tax and Social Security bills that were also paid on their own",
+      "warn",
+      "No tax or Social Security bill has the same amount leaving the bank a second time as a cost.",
+      "For each of these bills the same amount also left the bank as a separate entry posted straight to a cost account. That counts the cost twice. Open the bill: if the bank entry is its payment, link it to the bill and delete the separate entry.",
+      `SELECT DISTINCT ON (pi.id) pi.invoice_number || ' (' || s.name || ') ' || ROUND(lt.gross::numeric, 2) || ' also left the bank on ' || e.payment_date || COALESCE(' ("' || NULLIF(e.description, '') || '")', '') AS label,
+              '/expense/' || pi.id AS href
+       FROM purchase_invoices pi JOIN suppliers s ON s.id = pi.supplier_id
+       JOIN (SELECT purchase_invoice_id, SUM(amount_inc_vat) AS gross FROM purchase_invoice_lines GROUP BY 1) lt ON lt.purchase_invoice_id = pi.id
+       JOIN bank_transactions e ON e.purchase_invoice_id IS NULL AND e.sales_invoice_id IS NULL AND e.transfer_id IS NULL AND e.account_no IS NOT NULL
+         AND ABS(e.out_amount + e.out_vat - lt.gross) < 0.005 AND e.payment_date BETWEEN pi.date - 45 AND pi.date + 60
+       WHERE lt.gross > 0 AND (s.name ~* 'tribut|financ|segur|autoridade' OR pi.invoice_number ~* '^(dmr|tsu|iva|ret|irs|irc)')
+       ORDER BY pi.id, e.payment_date LIMIT 100`
+    ),
   ]);
+
+  // IRS Withheld: retentions on supplier bills add to what is owed to the tax office, the monthly retentions payment order takes it
+  // off. A debit balance means more was paid than was ever withheld: an order entered twice, or a retention line left out of a bill.
+  const withheldAccounts = await query<{ account_no: number; name: string }>("SELECT account_no, name FROM accounts WHERE role = 'withholding_payable'");
+  const overpaid = withheldAccounts
+    .map((a) => ({ a, owed: (tb.rows.find((r) => r.account_no === a.account_no)?.credit ?? 0) - (tb.rows.find((r) => r.account_no === a.account_no)?.debit ?? 0) }))
+    .filter((x) => x.owed < -0.005);
+  dataChecks.push({
+    key: "withheld-overpaid",
+    title: "IRS Withheld paid out more than was withheld",
+    status: overpaid.length === 0 ? "ok" : "warn",
+    count: overpaid.length,
+    detail:
+      overpaid.length === 0
+        ? "The IRS Withheld account does not show more paid to the tax office than was withheld."
+        : "More has been paid to the tax office than was withheld. Check for a retentions payment order entered twice, or a bill whose retention line is missing.",
+    examples: overpaid.map((x) => ({ label: `${x.a.account_no} ${x.a.name}: paid ${Math.abs(x.owed).toFixed(2)} more than withheld`, href: `/chart-of-accounts/${x.a.account_no}/activity` })),
+  });
 
   const problems =
     reconciliations.filter((r) => Math.abs(r.difference) >= 0.005).length + dataChecks.filter((c) => c.status !== "ok").length;
