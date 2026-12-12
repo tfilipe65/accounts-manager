@@ -291,7 +291,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
       </div>
 
       {report.topUp && (
-        <div className={`break-inside-avoid rounded-lg border p-4 text-sm print:mt-3 ${report.topUp.needed > 0 ? "border-credit" : "border-line"}`}>
+        <div className={`break-inside-avoid rounded-lg border p-4 text-sm print:mt-[42px] ${report.topUp.needed > 0 ? "border-credit" : "border-line"}`}>
           <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Account top-up</div>
           <p className={`mt-1 ${report.topUp.needed > 0 ? "text-base font-semibold text-credit" : "text-neutral-700"}`}>
             {report.topUp.needed > 0
