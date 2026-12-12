@@ -17,7 +17,7 @@ export default async function Nav({ user, company, allowed, labels }: { user: Se
   // Menu groups as in the Excel main menu. Settings (admin only) belongs to the Admin group, first.
   const propertyMode = await isPropertyMode();
   const tax = await getTaxReminders();
-  const visible = SECTIONS.filter((s) => (!allowed || allowed.includes(s.key)) && (!s.adminOnly || user.role === "ADMIN") && (s.key !== "owners" || propertyMode)).map((s) => ({
+  const visible = SECTIONS.filter((s) => (!allowed || allowed.includes(s.key)) && (!s.adminOnly || user.role === "ADMIN") && ((s.key !== "owners" && s.key !== "statement") || propertyMode)).map((s) => ({
     href: s.href,
     group: s.group,
     label: s.key === "customers" ? labels.client : s.key === "projects" ? labels.project : taxify(s.label, labels.tax),

@@ -43,6 +43,8 @@ export const SECTIONS: { key: string; href: string; label: string; group: MenuGr
   { key: "vat-returns", href: "/vat-returns", label: "IVA Returns", group: "Reports" },
   { key: "tax-reminders", href: "/tax-reminders", label: "Tax Reminders", group: "Reports" },
   { key: "reports", href: "/reports", label: "Inc / Exp Report", group: "Reports" },
+  // only in a company that holds owners' money, like Owners' Accounts
+  { key: "statement", href: "/statement", label: "Client Statement of Account", group: "Reports" },
 ];
 
 /** The sections an administrator can give or take away from a user (the admin-only ones are not theirs to give). */

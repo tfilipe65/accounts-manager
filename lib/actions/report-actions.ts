@@ -23,6 +23,8 @@ export type ReportParams = {
   accountNo: number | null;
   status: StatusFilter;
   groupBy: GroupBy;
+  /** Only the properties of this owner (owners' money companies). Left out = everyone. */
+  ownerId?: number | null;
 };
 
 export type ReportDocument = {
@@ -69,7 +71,8 @@ export async function getInvoiceReport(p: ReportParams): Promise<InvoiceReport> 
   await requireSession();
   // In a company that holds owners' money, an income document shows the property's ID in place of the owner's name.
   const byId = !!(await query<{ p: boolean }>("SELECT property_required AS p FROM app_settings WHERE id = 1"))[0]?.p;
-  const params = [p.from, p.to, p.partyId, p.projectId, p.accountNo, byId];
+  const owner = p.ownerId ?? null;
+  const params = p.kind === "income" ? [p.from, p.to, p.partyId, p.projectId, p.accountNo, byId, owner] : [p.from, p.to, p.partyId, p.projectId, p.accountNo, owner];
 
   const sql =
     p.kind === "income"
@@ -95,6 +98,7 @@ export async function getInvoiceReport(p: ReportParams): Promise<InvoiceReport> 
                 ON ip.sales_invoice_id = si.id
          WHERE si.date >= $1::date AND si.date <= $2::date AND si.doc_type <> 'Proforma'
            AND ($3::int IS NULL OR si.customer_id = $3) AND ($4::int IS NULL OR l.project_id = $4) AND ($5::int IS NULL OR l.account_no = $5)
+           AND ($7::int IS NULL OR pr.owner_customer_id = $7)
          ORDER BY si.date, si.invoice_number, l.line_no`
       : `SELECT pi.id, pi.invoice_number AS number, pi.date::text AS date, 'Invoice' AS doc_type, s.name AS party,
                 COALESCE(pr.property_no, pr.code) AS property,
@@ -116,9 +120,10 @@ export async function getInvoiceReport(p: ReportParams): Promise<InvoiceReport> 
                 ON ip.purchase_invoice_id = pi.id
          WHERE pi.date >= $1::date AND pi.date <= $2::date
            AND ($3::int IS NULL OR pi.supplier_id = $3) AND ($4::int IS NULL OR l.project_id = $4) AND ($5::int IS NULL OR l.account_no = $5)
+           AND ($6::int IS NULL OR pr.owner_customer_id = $6)
          ORDER BY pi.date, pi.invoice_number, l.line_no`;
 
-  const lines = await query<LineRow>(sql, p.kind === "income" ? params : params.slice(0, 5));
+  const lines = await query<LineRow>(sql, params);
 
   const keep = (r: LineRow): boolean => {
     const outstanding = Number(r.invoice_gross) - Number(r.invoice_paid);
