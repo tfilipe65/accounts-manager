@@ -32,8 +32,10 @@ export default function TableFilter({ placeholder = "Search…", dates = false, 
       let shown = 0;
       let total = 0;
       for (const table of Array.from(document.querySelectorAll<HTMLElement>("[data-filter-table]"))) {
+        // The rows of this table's own body only. ("tbody tr" alone would also match the header and total rows, because
+        // the page sits inside the layout's print table, whose tbody is an ancestor of this whole table.)
         // data rows: not a one-cell note ("No employees yet") and not a row marked to stay (the brought-forward balance)
-        const rows = Array.from(table.querySelectorAll<HTMLTableRowElement>("tbody tr")).filter((r) => !r.hasAttribute("data-filter-keep") && (r.dataset.group || r.children.length > 1));
+        const rows = Array.from(table.querySelectorAll<HTMLTableRowElement>(":scope > tbody > tr")).filter((r) => !r.hasAttribute("data-filter-keep") && (r.dataset.group || r.children.length > 1));
         // text and date of each row (a split's parts use the group's text and date)
         const info = rows.map((r) => {
           const cells = Array.from(r.children) as HTMLElement[];
@@ -63,7 +65,7 @@ export default function TableFilter({ placeholder = "Search…", dates = false, 
       }
       // a box (a card of the chart of accounts) with no visible row left is hidden as a whole
       for (const box of Array.from(document.querySelectorAll<HTMLElement>("[data-filter-box]"))) {
-        const rows = Array.from(box.querySelectorAll<HTMLTableRowElement>("tbody tr"));
+        const rows = Array.from(box.querySelectorAll<HTMLTableRowElement>("tbody > tr"));
         box.style.display = !active || rows.length === 0 || rows.some((r) => r.style.display !== "none") ? "" : "none";
       }
       setCount(active ? { shown, total } : null);

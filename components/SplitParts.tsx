@@ -9,6 +9,7 @@ import type { AccountOption } from "@/lib/actions/reference-actions";
 import { formatMoney as fmt } from "@/lib/formatters";
 
 import type { InvoiceOption } from "@/lib/invoice-labels";
+import InvoiceSelect from "@/components/InvoiceSelect";
 export type Presets = {
   loanPrincipal: number | null;
   interestExpense: number | null;
@@ -149,24 +150,10 @@ export default function SplitParts({
                   )}
                   {r.kind === "none" && <span className="block py-2 text-xs text-red-700">Choose an account or an invoice: a part linked to nothing leaves the books out of balance.</span>}
                   {r.kind === "sales" && (
-                    <select value={r.sales_invoice_id} onChange={(e) => update(r.key, { sales_invoice_id: e.target.value, ...noteFor(r, salesInvoices, e.target.value) })} className="input">
-                      <option value="">Select sales invoice</option>
-                      {salesInvoices.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
+                    <InvoiceSelect invoices={salesInvoices} value={r.sales_invoice_id} onChange={(id) => update(r.key, { sales_invoice_id: id, ...noteFor(r, salesInvoices, id) })} placeholder="Type to find a sales invoice" />
                   )}
                   {r.kind === "purchase" && (
-                    <select value={r.purchase_invoice_id} onChange={(e) => update(r.key, { purchase_invoice_id: e.target.value, ...noteFor(r, purchaseInvoices, e.target.value) })} className="input">
-                      <option value="">Select purchase invoice</option>
-                      {purchaseInvoices.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.label}
-                        </option>
-                      ))}
-                    </select>
+                    <InvoiceSelect invoices={purchaseInvoices} value={r.purchase_invoice_id} onChange={(id) => update(r.key, { purchase_invoice_id: id, ...noteFor(r, purchaseInvoices, id) })} placeholder="Type to find a purchase invoice" />
                   )}
                 </td>
                 <td className="px-2 py-2">

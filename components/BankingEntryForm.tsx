@@ -9,6 +9,7 @@ import { createSplit, updateSplit, type SplitInput, type SplitLine } from "@/lib
 import { confirmClosedYearWrite } from "@/lib/year-close-client";
 import VatSelect from "@/components/VatSelect";
 import AccountSelect from "@/components/AccountSelect";
+import InvoiceSelect from "@/components/InvoiceSelect";
 import SplitParts, { blankRow, num, presetRows, type Presets, type SplitRow } from "@/components/SplitParts";
 import { useTx } from "@/components/TaxLabel";
 
@@ -307,28 +308,14 @@ export default function BankingEntryForm({
             </div>
           )}
           {linkType === "sales" && (
-            <select name="sales_invoice_id" className="input max-w-2xl" defaultValue={initial?.sales_invoice_id ?? ""} onChange={(e) => pickInvoice(salesInvoices, e.target.value)}>
-              <option value="" disabled>
-                Select sales invoice
-              </option>
-              {salesInvoices.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
+            <div className="max-w-2xl">
+              <InvoiceSelect invoices={salesInvoices} name="sales_invoice_id" defaultValue={initial?.sales_invoice_id ?? ""} onChange={(id) => pickInvoice(salesInvoices, id)} required placeholder="Type to find a sales invoice (customer, number, amount)" />
+            </div>
           )}
           {linkType === "purchase" && (
-            <select name="purchase_invoice_id" className="input max-w-2xl" defaultValue={initial?.purchase_invoice_id ?? ""} onChange={(e) => pickInvoice(purchaseInvoices, e.target.value)}>
-              <option value="" disabled>
-                Select purchase invoice
-              </option>
-              {purchaseInvoices.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+            <div className="max-w-2xl">
+              <InvoiceSelect invoices={purchaseInvoices} name="purchase_invoice_id" defaultValue={initial?.purchase_invoice_id ?? ""} onChange={(id) => pickInvoice(purchaseInvoices, id)} required placeholder="Type to find a purchase invoice (supplier, number, amount)" />
+            </div>
           )}
         </div>
       )}
